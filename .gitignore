@@ -1,4 +1,4 @@
-# Repo-wide ignores. eri/.gitignore repeats the project-specific ones.
+# Repo-wide ignores.
 
 # Secrets (AGENTS.md rule 12). Keep the example file tracked.
 .env

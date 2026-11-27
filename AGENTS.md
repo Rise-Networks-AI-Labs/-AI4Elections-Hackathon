@@ -72,6 +72,10 @@ eri/
     archive.py    SQLite metadata + per-item .npz features + boilerplate bank
     match.py      the A3 pipeline and labels
   api/main.py     FastAPI: /submit, /reports/{id}, /reports/{id}/decision
+  collect/        archive collector: public fact-check pages -> data/manifest.csv + data/images/
+    http.py       polite client: robots.txt + Crawl-delay, 2-3 s pause, retries, INEC/IReV hard block
+    sources.py    one adapter per outlet (WordPress REST API), body-image extraction, election filter
+    collector.py  download, size/duplicate skips, resumable state, manifest append
   retention.py    24h upload deletion (run hourly)
   cli.py          build / query
 eval/
@@ -117,12 +121,14 @@ ruff check .
 
 python -m eri.cli build --manifest data/manifest.csv --images data/images --archive data/archive
 python -m eri.cli query path/to/item.jpg --archive data/archive
+python -m eri.collect --since 2023-01-01 --max-articles 300 --out data --dry-run   # then without --dry-run
 python -m eval.run_eval --archive data/archive --images data/images --negatives data/negatives
 uvicorn eri.api.main:app --reload           # needs ERI_REVIEWER_KEYS in .env
 python -m eri.retention                     # schedule hourly
 ```
 
-Manifest CSV columns: `file, source_url, outlet, published, title, description`.
+Manifest CSV columns: `file, source_url, outlet, published, title, description` (required), plus
+`image_url, election` written by the collector (optional; `build` ignores extra columns).
 
 ## Roadmap (in priority order)
 
