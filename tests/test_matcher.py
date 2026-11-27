@@ -93,6 +93,13 @@ def test_outlet_verdict_labels_stripped_from_report(built):
         arch._items = None
 
 
+def test_eval_sample_is_seeded_and_sized(built):
+    arch, images, _ = built
+    a = evaluate(arch, images, None, sample=3, seed=1)
+    assert a["evaluated_items"] == 3 and all(v["n"] == 3 for v in a["degradations"].values())
+    assert a == evaluate(arch, images, None, sample=3, seed=1)
+
+
 def test_eval_runs(built):
     arch, images, negs = built
     res = evaluate(arch, images, negs, limit=3)
