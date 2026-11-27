@@ -77,6 +77,22 @@ def test_reviewer_verdict_never_reaches_report(built):
         arch._items = None
 
 
+def test_outlet_verdict_labels_stripped_from_report(built):
+    """Outlet headlines often start with their verdict ('False!', 'FACT-CHECK:'). Reports never show it."""
+    arch, images, _ = built
+    arch.db.execute("UPDATE items SET title='False! Old photo of a rally', description='FACT CHECK: Old photo,"
+                    " misleading' WHERE file='a000.png'")
+    arch._items = None
+    try:
+        rep = match(arch, load_image(images / "a000.png"))
+        top = rep["candidates"][0]["meta"]
+        assert top["title"] == "Old photo of a rally" and top["description"] == "Old photo"
+        assert "False" not in json.dumps(rep) and "misleading" not in json.dumps(rep)
+    finally:
+        arch.db.execute("UPDATE items SET title='Synthetic fact-check 0', description='test' WHERE file='a000.png'")
+        arch._items = None
+
+
 def test_eval_runs(built):
     arch, images, negs = built
     res = evaluate(arch, images, negs, limit=3)

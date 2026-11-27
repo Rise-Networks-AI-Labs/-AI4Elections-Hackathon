@@ -57,7 +57,9 @@ def main(argv=None) -> int:
             assert isinstance(r, OutletStats)
             print(f"  {name:<11} articles: {r.new} new of {r.found}  images saved: {r.images_saved}  skipped: "
                   f"{r.skipped_small} small, {r.skipped_duplicate} duplicate, {r.skipped_other} other"
-                  + (f"  errors: {len(r.errors)}" if r.errors else ""))
+                  + (f"  errors: {len(r.errors)}" if r.errors else "")
+                  + (f"\n      {r.titles_to_check} row(s) still have a verdict word mid-title; review them in the"
+                     " manifest" if r.titles_to_check else ""))
         for e in (r.errors if isinstance(r, OutletStats) else [])[:5]:
             print(f"      {e}")
     return 0

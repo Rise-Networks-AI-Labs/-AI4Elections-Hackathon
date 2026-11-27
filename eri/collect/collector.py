@@ -1,4 +1,4 @@
-"""Collect body images from public election fact-checks into <out>/manifest.csv and <out>/images/.
+"""Collect article-body and featured images from public election fact-checks into <out>/manifest.csv and <out>/images/.
 
 Resumable: <out>/collect_state.json remembers article URLs, image URLs and image fingerprints already
 handled, so a rerun skips them. The manifest is appended to, never rewritten.
@@ -19,6 +19,7 @@ import cv2
 import numpy as np
 
 from ..matcher.hashing import hamming, phash
+from ..wording import has_verdict_word
 from .http import BlockedHost, Disallowed, FetchError, PoliteClient
 from .sources import MIN_SIDE, ArticleRef, Source
 
@@ -35,6 +36,7 @@ class OutletStats:
     skipped_small: int = 0
     skipped_duplicate: int = 0
     skipped_other: int = 0
+    titles_to_check: int = 0   # saved rows whose title/description still has a verdict word (rule 1)
     errors: list[str] = field(default_factory=list)
 
 
@@ -95,6 +97,8 @@ def collect_article(client: PoliteClient, source: Source, ref: ArticleRef, out: 
     html = ref.html
     if html is None:
         html = client.get(ref.url).text
+    if hasattr(source, "resolve_featured"):
+        source.resolve_featured(ref)
     meta, image_urls = source.extract(html, ref)
     folder = out / "images" / source.name
     folder.mkdir(parents=True, exist_ok=True)
@@ -131,6 +135,8 @@ def collect_article(client: PoliteClient, source: Source, ref: ArticleRef, out: 
                      "published": meta.published, "title": _one_line(meta.title),
                      "description": _one_line(meta.description), "image_url": url, "election": meta.election})
         stats.images_saved += 1
+    if rows and has_verdict_word(rows[0]["title"] + " " + rows[0]["description"]):
+        stats.titles_to_check += len(rows)
     return rows
 
 

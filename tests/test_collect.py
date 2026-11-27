@@ -48,6 +48,18 @@ IMAGES = {
     "image-a1.jpeg": ("image/jpeg", jpg(scene(3, 240, 320))),
     "violence-test.jpg": ("image/jpeg", jpg(scene(4, 320, 240))),
     "bvas-test.png": ("image/png", png(scene(5, 300, 220))),
+    "featured-cdd.jpg": ("image/jpeg", jpg(scene(6, 320, 240))),
+    "featured-rc.png": ("image/png", png(scene(7, 300, 240))),
+}
+# Featured images, the three ways the real sites expose them (checked 2026-11-27).
+FEATURED = {
+    "cddfactcheck.org": {"featured_media": 11,   # Jetpack field in the listing
+                         "jetpack_featured_media_url": "https://i0.wp.com/cddfactcheck.org/wp-content/uploads/"
+                                                       "2026/06/featured-cdd.jpg?fit=320%2C240&ssl=1"},
+    "factcheckhub.com": {"featured_media": 12,   # Yoast og:image in the full post object; same picture as body
+                         "yoast_head_json": {"og_image": [{"url": "https://factcheckhub.com/wp-content/uploads/"
+                                                                  "2025/11/violence-test.jpg"}]}},
+    "roundcheck.com.ng": {"featured_media": 13},  # id only: looked up at /wp-json/wp/v2/media/13
 }
 
 POSTS = {  # outlet host -> (fixture, post fields as the REST API returns them)
@@ -55,7 +67,7 @@ POSTS = {  # outlet host -> (fixture, post fields as the REST API returns them)
                                         "date": "2026-08-20T10:00:00"}),
     "cddfactcheck.org": ("cdd_post.html", {"slug": "fact-check-does-test-photo-show-ballot-boxes-in-ekiti",
                                            "date": "2026-06-22T09:30:00"}),
-    "www.icirnigeria.org": ("icir_post.html", {"slug": "test-image-of-election-violence-is-from-2019",
+    "factcheckhub.com": ("icir_post.html", {"slug": "test-image-of-election-violence-is-from-2019",
                                                "date": "2025-11-10T12:00:00"}),
     "roundcheck.com.ng": ("roundcheck_post.html", {"slug": "test-claim-about-bvas-in-edo",
                                                    "date": "2024-09-25T08:00:00"}),
@@ -68,7 +80,7 @@ def api_post(host: str) -> dict:
     soup = BeautifulSoup((FIX / fixture).read_text(), "html.parser")
     og = {m["property"]: m["content"] for m in soup.find_all("meta", property=True)}
     return {"id": 1, "link": og["og:url"], "title": {"rendered": og["og:title"]},
-            "content": {"rendered": find_body(soup).decode_contents()}, **fields}
+            "content": {"rendered": find_body(soup).decode_contents()}, **fields, **FEATURED.get(host, {})}
 
 
 OFF_TOPIC = {"id": 2, "link": "https://dubawa.org/test-claim-about-cooking-gas-prices/", "slug": "cooking",
@@ -91,6 +103,9 @@ class FakeWeb:
             if host == "dubawa.org" and posts:
                 posts.append(OFF_TOPIC)
             return httpx.Response(200, json=posts, headers={"x-wp-totalpages": "1"})
+        if path == "/wp-json/wp/v2/media/13" and host == "roundcheck.com.ng":
+            return httpx.Response(200, json={"source_url": "https://roundcheck.com.ng/wp-content/uploads/"
+                                                           "2024/09/featured-rc.png"})
         name = path.rsplit("/", 1)[-1]
         if name in IMAGES:
             ctype, data = IMAGES[name]
@@ -125,9 +140,9 @@ def test_extract_full_page_reads_open_graph_metadata():
     assert meta.source_url == "https://dubawa.org/false-test-claim-osun-governorship-election/"
     assert meta.published == "2026-08-20" and meta.outlet == "Dubawa"
     assert meta.election == "osun-2026"
-    # Description is the claim, without the outlet's verdict label (rule 1); title is kept verbatim.
+    # Description is the claim; the outlet's verdict label is stripped from the title too (rule 1).
     assert meta.description.startswith("A test video shows voters")
-    assert meta.title.startswith("False!")
+    assert meta.title == "Test claim about a governorship election in Osun"
     assert len(images) == 4
 
 
@@ -240,7 +255,11 @@ def test_collect_writes_manifest_that_builds_an_archive(tmp_path):
         rows = list(csv.DictReader(fh))
     assert list(rows[0]) == MANIFEST_COLUMNS
     assert {r["outlet"] for r in rows} == {"Dubawa", "CDD Fact Check", "FactCheckHub (ICIR)", "RoundCheck"}
-    assert len(rows) == 4
+    assert len(rows) == 6                     # 4 body images + CDD and RoundCheck featured images
+    names = {r["image_url"].split("?")[0].rsplit("/", 1)[-1] for r in rows}
+    assert {"featured-cdd.jpg", "featured-rc.png"} <= names
+    assert res["icir"].images_saved == 1 and res["icir"].skipped_duplicate == 0  # featured == body URL
+    assert not any(r["title"].lower().startswith(("false", "fact check", "fact-check")) for r in rows)
     for r in rows:
         assert (tmp_path / "images" / r["file"]).is_file()
         assert r["file"].split("/")[0] in {"dubawa", "cdd", "icir", "roundcheck"}
@@ -249,7 +268,7 @@ def test_collect_writes_manifest_that_builds_an_archive(tmp_path):
 
     n = Archive(tmp_path / "archive").build_from_manifest(tmp_path / "manifest.csv", tmp_path / "images",
                                                           verbose=False)
-    assert n == 4
+    assert n == 6
 
 
 def test_rerun_skips_seen_articles_and_images(tmp_path):
@@ -282,7 +301,8 @@ def test_listing_uses_since_and_outlet_categories(tmp_path):
     assert all(u.params["after"] == "2023-01-01T00:00:00" for u in api)
     dub = next(u for u in api if u.host == "dubawa.org")
     assert dub.params["categories"] == "1571" and "2815" in dub.params["categories_exclude"]
-    assert next(u for u in api if u.host == "www.icirnigeria.org").params["categories"] == "8123"
+    fch = next(u for u in api if u.host == "factcheckhub.com")   # plain queries only (see sources.py)
+    assert not {"_fields", "orderby", "order", "categories"} & set(fch.params.keys())
 
 
 def test_extract_does_not_fetch_article_page_when_api_gives_body(tmp_path):
@@ -298,3 +318,22 @@ def test_extract_uses_listing_metadata_when_given():
     meta, imgs = src.extract((FIX / "roundcheck_post.html").read_text(), ref)
     assert meta.election == "edo-2024" and meta.description == "Test claim about BVAS in Edo"
     assert imgs[0].endswith("bvas-test.png")
+
+
+def test_featured_image_comes_first_and_skips_furniture():
+    src = make_sources(None)["cdd"]
+    html = (FIX / "cdd_post.html").read_text()
+    ref = ArticleRef("cdd", "https://cddfactcheck.org/x/", "x", "Test", "2026-06-22",
+                     featured_url="https://i0.wp.com/cddfactcheck.org/wp-content/uploads/2026/06/featured-cdd.jpg")
+    _, imgs = src.extract(html, ref)
+    assert imgs[0].endswith("featured-cdd.jpg") and imgs[1].split("?")[0].endswith("image-a1.jpeg")
+    ref.featured_url = "https://cddfactcheck.org/wp-content/uploads/site-logo.png"
+    _, imgs = src.extract(html, ref)
+    assert not any("logo" in u for u in imgs)
+
+
+def test_featured_from_post_ignores_default_share_image():
+    from eri.collect.sources import featured_from_post
+    og = {"yoast_head_json": {"og_image": [{"url": "https://x.org/default-share.jpg"}]}}
+    assert featured_from_post({"featured_media": 0, **og}) is None      # no featured image set
+    assert featured_from_post({"featured_media": 5, **og}) == "https://x.org/default-share.jpg"

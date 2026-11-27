@@ -13,6 +13,7 @@ from dataclasses import asdict, dataclass
 import cv2
 import numpy as np
 
+from ..wording import strip_verdict
 from .archive import Archive
 from .features import normalise, orb_features
 from .hashing import dhash, hamming, phash
@@ -38,6 +39,15 @@ class Candidate:
     hash_distance: int
     mirrored: bool
     meta: dict
+
+
+def _for_report(c: Candidate) -> dict:
+    """Candidate as shown in a report. Outlet verdict labels ('False!', 'FACT-CHECK:', '..., misleading')
+    are stripped from title and description so no report carries a verdict (AGENTS.md rule 1)."""
+    d = asdict(c)
+    d["meta"] = {**d["meta"], **{k: strip_verdict(d["meta"][k]) for k in ("title", "description")
+                                 if d["meta"].get(k)}}
+    return d
 
 
 def _label(inliers: int, spread: float, hash_dist: int) -> str:
@@ -120,6 +130,6 @@ def match(archive: Archive, img: np.ndarray, top: int = 5) -> dict:
         "summary": summary,
         "archive_size": n,
         "archive_updated_at": archive.updated_at(),
-        "candidates": [asdict(c) for c in ranked],
+        "candidates": [_for_report(c) for c in ranked],
         "note": "This tool reports evidence. A person decides.",
     }

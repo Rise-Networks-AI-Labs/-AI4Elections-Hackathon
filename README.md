@@ -54,8 +54,11 @@ How the collector behaves:
 - **Resumable.** `data/collect_state.json` records the articles and images already handled, so you can
   stop with Ctrl+C and rerun the same command to continue. To collect more, raise `--max-articles`.
 - **Filtered.** It keeps only articles whose URL or title contains an election word. From those it
-  keeps body images only, dropping logos, icons, share buttons, ads, related-post blocks, images under
+  keeps body images and the featured image only, dropping logos, icons, share buttons, ads, related-post blocks, images under
   200 px on either side, and near-duplicates.
+- **No verdict labels.** Outlet labels such as "False!" or "FACT-CHECK:" are removed from titles and
+  descriptions. The summary counts rows that still have a verdict word mid-title, for a person to review.
+- **FactCheckHub** is collected from factcheckhub.com, ICIR's fact-checking site (outlet key `icir`).
 - **Skipped outlet.** TheCable Fact Check answers automated requests with a Cloudflare challenge, so it is
   skipped and the run says so. The block is not worked around.
 
