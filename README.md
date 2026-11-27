@@ -75,8 +75,3 @@ python -m eri.retention                 # deletes uploads older than 24 h; sched
 
 MIT. See [LICENSE](LICENSE).
 
-## AI assistance
-
-Parts of the code, research and documentation for this project were produced with the help of Claude,
-an AI assistant made by Anthropic, working under the direction of the team. The team reviewed, tested
-and takes responsibility for all submitted work. (Model card B9.)
