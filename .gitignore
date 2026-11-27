@@ -1,0 +1,35 @@
+# Repo-wide ignores. eri/.gitignore repeats the project-specific ones.
+
+# Secrets (AGENTS.md rule 12). Keep the example file tracked.
+.env
+.env.*
+!.env.example
+
+# Archive images, uploads, negatives, test samples (datasheet C3, C7, C8)
+data/
+*.db
+*.sqlite
+*.sqlite3
+TEST_SAMPLE*
+*_test_sample*
+
+# Python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+
+# Windows download metadata (WSL copies) and editor/OS junk
+*:Zone.Identifier
+*Zone.Identifier
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+~$*.docx

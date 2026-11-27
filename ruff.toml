@@ -1,0 +1,10 @@
+# Pin lint rules so every ruff version (requirements.txt allows >=0.4) checks the same things.
+target-version = "py311"
+line-length = 120
+
+[lint]
+select = ["E", "F", "W", "I", "UP", "B", "SIM", "RUF"]
+
+[lint.flake8-bugbear]
+# FastAPI declares request parameters as defaults: File(...), Depends(...), Header(...).
+extend-immutable-calls = ["fastapi.File", "fastapi.Depends", "fastapi.Header", "fastapi.Form"]

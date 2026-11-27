@@ -1,0 +1,84 @@
+import json
+
+import cv2
+import pytest
+
+from eri.matcher.archive import Archive
+from eri.matcher.features import load_image
+from eri.matcher.hashing import dhash, hamming, phash
+from eri.matcher.match import match
+from eval.degrade import DEGRADATIONS, degrade
+from eval.run_eval import evaluate
+
+from .synthetic import make_dataset, scene
+
+
+@pytest.fixture(scope="module")
+def built(tmp_path_factory):
+    root = tmp_path_factory.mktemp("data")
+    manifest, images, negs = make_dataset(root)
+    arch = Archive(root / "archive")
+    arch.build_from_manifest(manifest, images, verbose=False)
+    return arch, images, negs
+
+
+def test_hashes_stable_under_jpeg():
+    img = scene(1)
+    _, buf = cv2.imencode(".jpg", img, [cv2.IMWRITE_JPEG_QUALITY, 40])
+    jpg = cv2.imdecode(buf, cv2.IMREAD_COLOR)
+    assert hamming(phash(img), phash(jpg)) <= 8
+    assert hamming(dhash(img), dhash(jpg)) <= 8
+
+
+def test_boilerplate_found(built):
+    arch, _, _ = built
+    assert len(arch.boilerplate) > 0, "shared logo should be detected as boilerplate"
+
+
+@pytest.mark.parametrize("name", list(DEGRADATIONS))
+def test_each_degradation_matches_original(built, name):
+    arch, images, _ = built
+    target = arch.items()[3]
+    rep = match(arch, degrade(load_image(images / target.meta["file"]), name))
+    assert rep["label"] != "not_found", rep["summary"]
+    assert rep["candidates"][0]["item_id"] == target.id
+
+
+def test_negatives_never_strong(built):
+    # Look-alike content can land in the 'possible' band (that is what human review is for),
+    # but an unrelated image must never be a strong match.
+    arch, _, negs = built
+    for p in negs.iterdir():
+        rep = match(arch, load_image(p))
+        assert rep["label"] != "strong", (p.name, rep["candidates"][:1])
+
+
+def test_report_has_no_verdict_language(built):
+    arch, images, _ = built
+    rep = match(arch, load_image(images / "a000.png"))
+    text = (rep["summary"] + " " + rep["note"]).lower()
+    for word in ("fake", "false", "fraud", "genuine", "verified"):
+        assert word not in text
+    assert rep["note"] == "This tool reports evidence. A person decides."
+
+
+def test_reviewer_verdict_never_reaches_report(built):
+    arch, images, _ = built
+    arch.db.execute("UPDATE items SET verdict='False' WHERE file='a000.png'")
+    arch._items = None
+    try:
+        rep = match(arch, load_image(images / "a000.png"))
+        assert rep["label"] == "strong"
+        for c in rep["candidates"]:
+            assert "verdict" not in c["meta"]
+        assert "False" not in json.dumps(rep)
+    finally:
+        arch.db.execute("UPDATE items SET verdict=NULL")
+        arch._items = None
+
+
+def test_eval_runs(built):
+    arch, images, negs = built
+    res = evaluate(arch, images, negs, limit=3)
+    assert res["degradations"]["jpeg35"]["recall@1"] == 1.0
+    assert res["negatives"]["false_strong_rate"] == 0.0
