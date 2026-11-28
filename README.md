@@ -92,8 +92,24 @@ python -m eri.cli query path/to/item.jpg --archive data/archive
 python -m eval.run_eval --archive data/archive --images data/images \
     --negatives data/negatives_src/images --sample 30
 uvicorn eri.api.main:app --reload       # needs ERI_REVIEWER_KEYS in .env; docs at /docs
+python -m eri.bot                       # Telegram bot; needs the API running (see below)
 python -m eri.retention                 # deletes uploads older than 24 h; schedule hourly
 ```
+
+## Telegram bot
+
+A registered fact-checker sends a photo to the bot in a private chat and gets the report back: the
+summary, up to 5 candidates with outlet, date, link and each signal, the archive size and date, and
+the note "This tool reports evidence. A person decides." The bot never confirms or rejects anything.
+
+1. In Telegram, message @BotFather, send `/newbot`, and copy the token into `.env` as `TELEGRAM_BOT_TOKEN`.
+2. Start the API: `uvicorn eri.api.main:app`.
+3. Start the bot: `python -m eri.bot`.
+4. Message your bot. It replies with your Telegram user id. Add it to `.env` as
+   `ERI_BOT_USERS=<id>:<reviewer name>` (the name must also be in `ERI_REVIEWER_KEYS`), then restart the bot.
+
+The bot answers only users in `ERI_BOT_USERS`, and only in private chats; group messages are ignored.
+It stores nothing about users, and the token is redacted from its logs. Photos only for now.
 
 ## Licence
 

@@ -75,6 +75,7 @@ eri/
     archive.py    SQLite metadata + per-item .npz features + boilerplate bank + LSH descriptor index
     match.py      the A3 pipeline and labels
   api/main.py     FastAPI: /submit, /reports/{id}, /reports/{id}/decision
+  bot/            Telegram bot (long polling) -> POST /submit; private chats, allow-listed users only
   collect/        archive collector: public fact-check pages -> data/manifest.csv + data/images/
     http.py       polite client: robots.txt + Crawl-delay, 2-3 s pause, retries, INEC/IReV hard block
     sources.py    one adapter per outlet (WordPress REST API), body + featured images, election filter
@@ -132,6 +133,7 @@ python -m eri.collect --outlets cdd,icir,roundcheck,dubawa --since 2019-01-01 --
 python -m eval.run_eval --archive data/archive --images data/images \
     --negatives data/negatives_src/images --sample 30
 uvicorn eri.api.main:app --reload           # needs ERI_REVIEWER_KEYS in .env
+python -m eri.bot                           # needs TELEGRAM_BOT_TOKEN, ERI_BOT_USERS; API running
 python -m eri.retention                     # schedule hourly
 ```
 
@@ -142,7 +144,8 @@ Manifest CSV columns: `file, source_url, outlet, published, title, description` 
 
 1. Real archive from Dubawa, CDD Fact Check, FactCheckHub (ICIR), TheCable Fact Check,
    RoundCheck. Then run the eval and fill in the model card's `[N]` placeholders.
-2. Telegram bot → API (`eri/bot/`). Keep it thin: forward media, return summary + link.
+2. Telegram bot → API (`eri/bot/`): built for photos. Keep it thin: forward media, return summary.
+   Next: video once item 3 exists; a link to the review screen once item 7 exists.
 3. Video: keyframes (PySceneDetect + one frame every N s) → matcher. A video matches when
    several frames agree on one source. Test case: a screen-recorded, cropped, captioned copy of
    an old video.
