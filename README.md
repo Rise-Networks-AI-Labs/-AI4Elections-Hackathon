@@ -15,7 +15,18 @@ AI agents are in `AGENTS.md`.
 
 Prototype. Image matching, the evaluation tools, the 24-hour upload deletion job, a review API and the
 archive collector are in the repository. Video, the EC8A comparator, the Telegram bot and the review
-screen are not built yet. Accuracy on the real archive has not been measured yet: [fill in].
+screen are not built yet.
+
+First measurement on the real archive (736 images from 636 articles, 4 outlets, since 2023-01-01):
+a seeded sample of 30 images, each put through the 8 test degradations (240 queries). The right
+original was the top candidate in 95% of queries (87–100% per degradation) and in the top 5 in 96%.
+A different archive item came first in 1%. A query takes 1.5 s on average.
+
+Negatives (181 fact-check images from 2019–2022, not in the archive): 3 `possible` matches on hash
+distance alone and 8 `strong` matches. The 8 have 47–358 matching points, well above what unrelated
+look-alike scenes reach, which suggests the same photo reused in a later fact-check. Each pair still
+needs a person to check it, so for now the false strong rate is "up to 4.4%". The sample is small, so
+every figure here could be several points off.
 
 ## Setup
 
@@ -62,6 +73,15 @@ How the collector behaves:
 - **Skipped outlet.** TheCable Fact Check answers automated requests with a Cloudflare challenge, so it is
   skipped and the run says so. The block is not worked around.
 
+**Negatives for the eval.** Collect fact-checks from before the archive window into a separate folder.
+They are not in the archive, so any match on them counts as a false match (near-copies of archive items
+are left out automatically):
+
+```bash
+python -m eri.collect --outlets cdd,icir,roundcheck,dubawa --since 2019-01-01 --until 2022-12-31 \
+    --max-articles 150 --out data/negatives_src
+```
+
 Manifest columns: `file, source_url, outlet, published, title, description` (required by `build`),
 plus `image_url` and `election` (e.g. `osun-2026`, or empty when unknown).
 
@@ -69,7 +89,8 @@ plus `image_url` and `election` (e.g. `osun-2026`, or empty when unknown).
 
 ```bash
 python -m eri.cli query path/to/item.jpg --archive data/archive
-python -m eval.run_eval --archive data/archive --images data/images --negatives data/negatives
+python -m eval.run_eval --archive data/archive --images data/images \
+    --negatives data/negatives_src/images --sample 30
 uvicorn eri.api.main:app --reload       # needs ERI_REVIEWER_KEYS in .env; docs at /docs
 python -m eri.retention                 # deletes uploads older than 24 h; schedule hourly
 ```

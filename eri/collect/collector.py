@@ -141,8 +141,8 @@ def collect_article(client: PoliteClient, source: Source, ref: ArticleRef, out: 
 
 
 def run(sources: dict[str, Source], outlets: Iterable[str], terms: Iterable[str], since: date,
-        max_articles: int, out: Path, client: PoliteClient, dry_run: bool = False, log=print
-        ) -> dict[str, OutletStats | str]:
+        max_articles: int, out: Path, client: PoliteClient, dry_run: bool = False, log=print,
+        until: date | None = None) -> dict[str, OutletStats | str]:
     """Collect from each outlet in turn. Returns stats per outlet, or a skip reason string."""
     out = Path(out)
     state = State(out / "collect_state.json")
@@ -158,7 +158,7 @@ def run(sources: dict[str, Source], outlets: Iterable[str], terms: Iterable[str]
             continue
         stats = results.setdefault(name, OutletStats())
         try:
-            refs = source.find_articles(terms, since, max_articles, with_content=not dry_run)
+            refs = source.find_articles(terms, since, max_articles, with_content=not dry_run, until=until)
         except (BlockedHost, Disallowed, FetchError) as e:
             stats.errors.append(str(e))
             log(f"[{name}] listing failed: {e}")

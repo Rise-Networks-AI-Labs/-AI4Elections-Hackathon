@@ -22,7 +22,25 @@ def test_strip_verdict(title, expected):
     assert strip_verdict(title) == expected
 
 
-def test_mid_sentence_verdict_words_are_flagged_not_rewritten():
-    t = "Rally video falsely shared as another crowd"
-    assert strip_verdict(t) == t and has_verdict_word(t)
+@pytest.mark.parametrize("title, expected", [
+    ("Rally video falsely shared as another crowd", "Rally video shared as another crowd"),
+    ("X wrongly attributed to the governor", "X attributed to the governor"),
+    ("Fake INEC letter on postponement circulates", "Purported INEC letter on postponement circulates"),
+    ("Video of fake ballot papers in Kano", "Video of purported ballot papers in Kano"),
+    ("Doctored image of candidate at rally", "Purported image of candidate at rally"),
+    ("False claims about BVAS in Edo", "Claims about BVAS in Edo"),
+    ("Fake news on Osun results trends", "Claims on Osun results trends"),
+    ("FALSE: Photo falsely shared as Ekiti crowd", "Photo shared as Ekiti crowd"),
+    ("Viral fake Osun tally circulates", "Viral purported Osun tally circulates"),
+    ("Old false alarm about Lagos polls", "Old alarm about Lagos polls"),
+])
+def test_mid_sentence_rewrites_keep_the_claim(title, expected):
+    out = strip_verdict(title)
+    assert out == expected and not has_verdict_word(out)
+
+
+def test_unsafe_mid_sentence_words_are_left_and_flagged():
+    for t in ("Is this video of the governor authentic?", "Claim of fraud at Ward 4 collation centre",
+              "Claim that the tally sheet is fake circulates"):
+        assert strip_verdict(t) == t and has_verdict_word(t)
     assert not has_verdict_word("Video shows a rally in Jos")

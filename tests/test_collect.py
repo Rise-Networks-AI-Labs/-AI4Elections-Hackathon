@@ -235,10 +235,11 @@ def test_retries_at_most_twice():
 
 
 # ---------- end to end ----------
-def collect(tmp: Path, web: FakeWeb, dry_run=False, outlets=("dubawa", "cdd", "icir", "thecable", "roundcheck")):
+def collect(tmp: Path, web: FakeWeb, dry_run=False, outlets=("dubawa", "cdd", "icir", "thecable", "roundcheck"),
+            until=None):
     client = client_for(web)
     return run(make_sources(client), outlets, ["election"], date(2023, 1, 1), 300, tmp, client,
-               dry_run=dry_run, log=lambda *a: None)
+               dry_run=dry_run, log=lambda *a: None, until=until)
 
 
 def test_collect_writes_manifest_that_builds_an_archive(tmp_path):
@@ -299,6 +300,7 @@ def test_listing_uses_since_and_outlet_categories(tmp_path):
     collect(tmp_path, web, dry_run=True, outlets=("dubawa", "icir"))
     api = [u for u in web.calls if u.path.startswith("/wp-json")]
     assert all(u.params["after"] == "2023-01-01T00:00:00" for u in api)
+    assert not any("before" in u.params for u in api)
     dub = next(u for u in api if u.host == "dubawa.org")
     assert dub.params["categories"] == "1571" and "2815" in dub.params["categories_exclude"]
     fch = next(u for u in api if u.host == "factcheckhub.com")   # plain queries only (see sources.py)
@@ -337,3 +339,10 @@ def test_featured_from_post_ignores_default_share_image():
     og = {"yoast_head_json": {"og_image": [{"url": "https://x.org/default-share.jpg"}]}}
     assert featured_from_post({"featured_media": 0, **og}) is None      # no featured image set
     assert featured_from_post({"featured_media": 5, **og}) == "https://x.org/default-share.jpg"
+
+
+def test_until_sets_wordpress_before(tmp_path):
+    web = FakeWeb()
+    collect(tmp_path, web, dry_run=True, outlets=("cdd", "icir"), until=date(2022, 12, 31))
+    api = [u for u in web.calls if u.path.startswith("/wp-json")]
+    assert api and all(u.params["before"] == "2022-12-31T23:59:59" for u in api)

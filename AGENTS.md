@@ -72,7 +72,7 @@ eri/
   matcher/
     hashing.py    pHash + dHash (64-bit, stored as hex)
     features.py   load, normalise (longest side <= 800 px), ORB features
-    archive.py    SQLite metadata + per-item .npz features + boilerplate bank
+    archive.py    SQLite metadata + per-item .npz features + boilerplate bank + LSH descriptor index
     match.py      the A3 pipeline and labels
   api/main.py     FastAPI: /submit, /reports/{id}, /reports/{id}/decision
   collect/        archive collector: public fact-check pages -> data/manifest.csv + data/images/
@@ -91,8 +91,10 @@ docs/             model card, datasheet
 
 ### Matching pipeline (model card A3). Keep it in sync with the card.
 
-1. pHash/dHash rank. Archives above `ORB_ALL_LIMIT` (1000) are shortlisted to `SHORTLIST` (200)
-   by hash; planned: replace with DINOv2/CLIP embeddings + FAISS.
+1. **Shortlist.** Archives above `SHORTLIST_FROM` (100) items are cut to the `SHORTLIST` (30) items
+   with the most ORB descriptor votes from a FLANN LSH index over every stored descriptor (built
+   on the first query, cached until the archive changes), plus the `HASH_KEEP` (5) nearest by
+   pHash/dHash and every item within hash distance 8. Smaller archives are checked in full.
 2. ORB, ratio test 0.75, one match per archive keypoint, RANSAC homography (5 px), then a
    **plausibility check** that rejects flips, scale outside 1/16–16x, strong perspective and
    extreme stretch (degenerate fits on random points).
@@ -125,7 +127,10 @@ ruff check .
 python -m eri.cli build --manifest data/manifest.csv --images data/images --archive data/archive
 python -m eri.cli query path/to/item.jpg --archive data/archive
 python -m eri.collect --since 2023-01-01 --max-articles 300 --out data --dry-run   # then without --dry-run
-python -m eval.run_eval --archive data/archive --images data/images --negatives data/negatives
+python -m eri.collect --outlets cdd,icir,roundcheck,dubawa --since 2019-01-01 --until 2022-12-31 \
+    --max-articles 150 --out data/negatives_src      # negatives: fact-checks from before the archive window
+python -m eval.run_eval --archive data/archive --images data/images \
+    --negatives data/negatives_src/images --sample 30
 uvicorn eri.api.main:app --reload           # needs ERI_REVIEWER_KEYS in .env
 python -m eri.retention                     # schedule hourly
 ```
@@ -141,7 +146,8 @@ Manifest CSV columns: `file, source_url, outlet, published, title, description` 
 3. Video: keyframes (PySceneDetect + one frame every N s) → matcher. A video matches when
    several frames agree on one source. Test case: a screen-recorded, cropped, captioned copy of
    an old video.
-4. Embeddings + FAISS shortlist so a 3,000+ item archive answers in seconds.
+4. Done for now: the LSH descriptor-vote shortlist answers a 736-item archive in about 1.5 s on average. Revisit
+   (embeddings + FAISS) only if eval shows the shortlist losing recall or speed past ~3,000 items.
 5. EC8A comparator against the **mock** reference service and synthetic sheets: perspective
    correction, PU-code reading, digit OCR, a manual PU-code fallback. Output says
    "differences for human review", never fraud.

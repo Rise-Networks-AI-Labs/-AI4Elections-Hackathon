@@ -24,6 +24,7 @@ def main(argv=None) -> int:
     p = argparse.ArgumentParser(prog="python -m eri.collect", description=__doc__.split("\n")[0])
     p.add_argument("--outlets", default=ALL_OUTLETS, help=f"comma separated (default: {ALL_OUTLETS})")
     p.add_argument("--since", default="2023-01-01", type=date.fromisoformat, help="YYYY-MM-DD")
+    p.add_argument("--until", type=date.fromisoformat, help="YYYY-MM-DD, inclusive (default: no end date)")
     p.add_argument("--max-articles", type=int, default=300, help="per outlet")
     p.add_argument("--out", default="data", type=Path)
     p.add_argument("--terms", default=",".join(DEFAULT_TERMS), help="comma separated search terms")
@@ -38,14 +39,16 @@ def main(argv=None) -> int:
         p.error(f"unknown outlet(s): {', '.join(unknown)}. Known: {', '.join(sources)}")
     terms = [t.strip() for t in a.terms.split(",") if t.strip()]
     try:
-        results = run(sources, outlets, terms, a.since, a.max_articles, a.out, client, dry_run=a.dry_run)
+        results = run(sources, outlets, terms, a.since, a.max_articles, a.out, client, dry_run=a.dry_run,
+                      until=a.until)
     except KeyboardInterrupt:
         print("\nStopped. Progress so far is saved; rerun the same command to resume.", file=sys.stderr)
         return 130
     finally:
         client.close()
 
-    print(f"\n{'DRY RUN: ' if a.dry_run else ''}summary (since {a.since}, max {a.max_articles} per outlet, "
+    print(f"\n{'DRY RUN: ' if a.dry_run else ''}summary (since {a.since}"
+          f"{f' until {a.until}' if a.until else ''}, max {a.max_articles} per outlet, "
           f"{client.requests} requests)")
     for name, r in results.items():
         if isinstance(r, str):

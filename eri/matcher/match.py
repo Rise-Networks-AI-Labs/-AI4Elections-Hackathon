@@ -1,6 +1,8 @@
 """Query the archive. Implements model card section A3.
 
-Stage 1  pHash/dHash rank (and shortlist when the archive is large)
+Stage 1  shortlist: archives above SHORTLIST_FROM items are cut to the SHORTLIST items with the most
+         ORB descriptor votes (FLANN LSH index), plus every item within MAX_HASH_DIST and the
+         HASH_KEEP nearest by pHash/dHash. Smaller archives are checked in full.
 Stage 2  ORB + ratio test + RANSAC homography on candidates
          spread check: inliers must cover >= 8% of the archive image
          mirror search: query is also tried flipped
@@ -24,8 +26,10 @@ MIN_SPREAD = 0.08
 MAX_HASH_DIST = 8
 RATIO = 0.75
 RANSAC_PX = 5.0
-ORB_ALL_LIMIT = 1000   # below this archive size, run ORB against every item
-SHORTLIST = 200        # above it, only against the best-hash items (swap for embeddings later)
+SHORTLIST_FROM = 100   # archives up to this size: ORB against every item
+SHORTLIST = 30         # above it: the items with the most descriptor votes ...
+HASH_KEEP = 5          # ... plus the nearest by hash, plus any item within MAX_HASH_DIST
+VOTE_K, VOTE_MAX_DIST = 3, 64
 
 LABEL_RANK = {"strong": 0, "possible": 1, "not_found": 2}
 
@@ -97,6 +101,15 @@ def _geometric(q_pts, q_des, a_pts, a_des, a_w, a_h) -> tuple[int, float]:
     return len(inlier_pts), float(hull_area / (a_w * a_h))
 
 
+def _shortlist(archive: Archive, scored: list, des: np.ndarray) -> list:
+    votes = archive.descriptor_votes(des, VOTE_K, VOTE_MAX_DIST)
+    by_votes = sorted(votes, key=lambda i: -votes[i])[:SHORTLIST]
+    by_hash = sorted(scored, key=lambda s: s[0])
+    keep = set(by_votes) | {it.id for hd, it in by_hash[:HASH_KEEP]} | {
+        it.id for hd, it in by_hash if hd <= MAX_HASH_DIST}
+    return [s for s in scored if s[1].id in keep]
+
+
 def match(archive: Archive, img: np.ndarray, top: int = 5) -> dict:
     q = normalise(img)
     items = archive.items()
@@ -106,8 +119,8 @@ def match(archive: Archive, img: np.ndarray, top: int = 5) -> dict:
         ph, dh = phash(variant), dhash(variant)
         pts, des = orb_features(variant)
         scored = [(min(hamming(ph, it.phash), hamming(dh, it.dhash)), it) for it in items]
-        if len(scored) > ORB_ALL_LIMIT:
-            scored = sorted(scored, key=lambda s: s[0])[:SHORTLIST]
+        if len(scored) > SHORTLIST_FROM:
+            scored = _shortlist(archive, scored, des)
         for hd, it in scored:
             a_pts, a_des = archive.features(it.id)
             inl, spread = _geometric(pts, des, a_pts, a_des, it.width, it.height)

@@ -97,7 +97,9 @@ def test_eval_sample_is_seeded_and_sized(built):
     arch, images, _ = built
     a = evaluate(arch, images, None, sample=3, seed=1)
     assert a["evaluated_items"] == 3 and all(v["n"] == 3 for v in a["degradations"].values())
-    assert a == evaluate(arch, images, None, sample=3, seed=1)
+    b = evaluate(arch, images, None, sample=3, seed=1)
+    a.pop("seconds_per_query"), b.pop("seconds_per_query")
+    assert a == b
 
 
 def test_eval_runs(built):
@@ -105,3 +107,53 @@ def test_eval_runs(built):
     res = evaluate(arch, images, negs, limit=3)
     assert res["degradations"]["jpeg35"]["recall@1"] == 1.0
     assert res["negatives"]["false_strong_rate"] == 0.0
+    assert res["seconds_per_query"]["queries"] == 3 * len(DEGRADATIONS) + res["negatives"]["n"]
+
+
+def test_eval_negatives_skip_near_copies_and_read_subfolders(built, tmp_path):
+    arch, images, _ = built
+    (tmp_path / "outlet").mkdir()
+    cv2.imwrite(str(tmp_path / "outlet" / "copy.jpg"), load_image(images / arch.items()[0].meta["file"]))
+    cv2.imwrite(str(tmp_path / "outlet" / "other.png"), scene(4242))
+    res = evaluate(arch, images, tmp_path, limit=1)["negatives"]
+    assert res["n"] == 1 and res["excluded_near_copies"] == 1
+    assert set(res["matched_signals"]) == set(res["matched"])
+
+
+# ---------- descriptor-vote shortlist (large archives) ----------
+@pytest.fixture
+def force_shortlist(monkeypatch):
+    import eri.matcher.match as m
+    monkeypatch.setattr(m, "SHORTLIST_FROM", 0)
+    monkeypatch.setattr(m, "SHORTLIST", 2)
+    monkeypatch.setattr(m, "HASH_KEEP", 1)
+
+
+@pytest.mark.parametrize("name", list(DEGRADATIONS))
+def test_shortlist_keeps_the_original(built, force_shortlist, name):
+    arch, images, _ = built
+    target = arch.items()[5]
+    rep = match(arch, degrade(load_image(images / target.meta["file"]), name))
+    assert rep["label"] != "not_found" and rep["candidates"][0]["item_id"] == target.id
+    assert rep["archive_size"] == len(arch)          # report still counts the whole archive
+
+
+def test_shortlist_negatives_never_strong(built, force_shortlist):
+    arch, _, negs = built
+    for p in negs.iterdir():
+        assert match(arch, load_image(p))["label"] != "strong", p.name
+
+
+def test_descriptor_votes_rank_the_source_first_and_refresh_on_add(tmp_path):
+    from eri.matcher.features import normalise, orb_features
+    manifest, images, _ = make_dataset(tmp_path, n_archive=6, n_neg=0)
+    arch = Archive(tmp_path / "archive")
+    arch.build_from_manifest(manifest, images, verbose=False)
+    _, des = orb_features(normalise(degrade(scene(2), "crop70")))
+    votes = arch.descriptor_votes(des, k=3, max_dist=64)
+    assert max(votes, key=votes.get) == arch.items()[2].id
+    new_id = arch.add_item(scene(77), {"title": "added later"}, reviewer="test")
+    _, des = orb_features(normalise(scene(77)))
+    votes = arch.descriptor_votes(des, k=3, max_dist=64)
+    assert max(votes, key=votes.get) == new_id
+    assert arch.descriptor_votes(des[:0], k=3, max_dist=64) == {}

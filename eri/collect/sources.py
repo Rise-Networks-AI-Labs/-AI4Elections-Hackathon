@@ -220,7 +220,8 @@ class Source:
     label: str
     skip_reason: str | None = None
 
-    def find_articles(self, terms, since: date, limit: int, with_content: bool = True) -> list[ArticleRef]:
+    def find_articles(self, terms, since: date, limit: int, with_content: bool = True,
+                      until: date | None = None) -> list[ArticleRef]:
         raise NotImplementedError
 
     def extract(self, article_html: str, ref: ArticleRef | None = None) -> tuple[ArticleMeta, list[str]]:
@@ -237,10 +238,12 @@ class WordPressSource(Source):
         self.categories, self.categories_exclude = categories, categories_exclude
         self.plain_query = plain_query  # only search/after/per_page/page/categories; full post objects
 
-    def _query(self, term: str, since: date, page: int, with_content: bool) -> str:
+    def _query(self, term: str, since: date, page: int, with_content: bool, until: date | None = None) -> str:
         fields = "id,date,link,slug,title,featured_media,jetpack_featured_media_url" + (
             ",content" if with_content else "")
         q = {"search": term, "after": f"{since.isoformat()}T00:00:00", "per_page": 100, "page": page}
+        if until:
+            q["before"] = f"{until.isoformat()}T23:59:59"
         if not self.plain_query:
             q.update({"orderby": "date", "order": "desc", "_fields": fields})
         if self.categories:
@@ -249,13 +252,14 @@ class WordPressSource(Source):
             q["categories_exclude"] = ",".join(map(str, self.categories_exclude))
         return f"{self.base}/wp-json/wp/v2/posts?{urlencode(q)}"
 
-    def find_articles(self, terms, since: date, limit: int, with_content: bool = True) -> list[ArticleRef]:
+    def find_articles(self, terms, since: date, limit: int, with_content: bool = True,
+                      until: date | None = None) -> list[ArticleRef]:
         assert self.client is not None
         found: dict[str, ArticleRef] = {}
         for term in terms:
             page, pages = 1, 1
             while page <= pages and len(found) < limit:
-                posts, resp = self.client.get_json(self._query(term, since, page, with_content))
+                posts, resp = self.client.get_json(self._query(term, since, page, with_content, until))
                 pages = int(resp.headers.get("x-wp-totalpages", "1") or 1)
                 for p in posts:
                     url, title = p.get("link", ""), clean_text(p.get("title", {}).get("rendered", ""))
@@ -307,7 +311,7 @@ class SkippedSource(Source):
     def __init__(self, name: str, label: str, reason: str):
         self.name, self.label, self.skip_reason = name, label, reason
 
-    def find_articles(self, terms, since, limit, with_content=True):
+    def find_articles(self, terms, since, limit, with_content=True, until=None):
         return []
 
     def extract(self, article_html, ref=None):

@@ -14,6 +14,7 @@ import csv
 import math
 import random
 import sqlite3
+import threading
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
@@ -27,6 +28,8 @@ from .hashing import dhash, phash
 BOILERPLATE_SAMPLE = 150      # images sampled to discover boilerplate
 BOILERPLATE_DIST = 40         # Hamming distance counted as "the same feature"
 BOILERPLATE_MIN_FRAC = 0.05   # feature seen in >=5% of sampled images (min 3)
+# Descriptor index for the shortlist (FLANN LSH over every stored ORB descriptor; model card A3 stage 1).
+LSH_PARAMS = dict(algorithm=6, table_number=8, key_size=20, multi_probe_level=0)
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS items (
@@ -66,6 +69,8 @@ class Archive:
         self.db.executescript(SCHEMA)
         self._items: list[Item] | None = None
         self._feat_cache: dict[int, tuple[np.ndarray, np.ndarray]] = {}
+        self._index: tuple[cv2.FlannBasedMatcher, np.ndarray] | None = None
+        self._index_lock = threading.Lock()
         bp = self.root / "boilerplate.npz"
         self.boilerplate = np.load(bp)["des"] if bp.exists() else np.zeros((0, 32), np.uint8)
 
@@ -96,7 +101,7 @@ class Archive:
             self._insert(row, img, pts, des)
         self.db.execute("INSERT OR REPLACE INTO meta VALUES ('updated_at', ?)", (_now(),))
         self.db.commit()
-        self._items = None
+        self._items, self._index = None, None
         return len(prepared)
 
     def add_item(self, img: np.ndarray, meta: dict, reviewer: str, status="confirmed") -> int:
@@ -107,7 +112,7 @@ class Archive:
                                status=status, reviewer=reviewer)
         self.db.execute("INSERT OR REPLACE INTO meta VALUES ('updated_at', ?)", (_now(),))
         self.db.commit()
-        self._items = None
+        self._items, self._index = None, None
         return item_id
 
     def _insert(self, row, img, pts, des, status="unconfirmed", reviewer=None) -> int:
@@ -168,6 +173,31 @@ class Archive:
             f = np.load(self.root / "features" / f"{item_id}.npz")
             self._feat_cache[item_id] = (f["pts"], f["des"])
         return self._feat_cache[item_id]
+
+    def descriptor_votes(self, des: np.ndarray, k: int, max_dist: int) -> dict[int, int]:
+        """For each query descriptor, its k approximate nearest archive descriptors (LSH); every item
+        owning one within max_dist gets one vote. Returns {item_id: votes}. Built on first use, then
+        cached until the archive changes."""
+        with self._index_lock:
+            if self._index is None:
+                items = self.items()
+                feats = [self.features(it.id)[1] for it in items]
+                owner = np.concatenate([np.full(len(d), it.id) for d, it in zip(feats, items, strict=True)] or [[]])
+                matcher = cv2.FlannBasedMatcher(LSH_PARAMS, dict(checks=32))
+                if len(owner):
+                    matcher.add([np.vstack(feats)])
+                    matcher.train()
+                self._index = (matcher, owner.astype(np.int64))
+            matcher, owner = self._index
+            if not len(owner) or len(des) == 0:
+                return {}
+            pairs = matcher.knnMatch(des, k=k)
+        votes: dict[int, int] = {}
+        for ms in pairs:
+            seen = {int(owner[m.trainIdx]) for m in ms if m.distance <= max_dist}
+            for o in seen:
+                votes[o] = votes.get(o, 0) + 1
+        return votes
 
     def updated_at(self) -> str | None:
         r = self.db.execute("SELECT value FROM meta WHERE key='updated_at'").fetchone()
