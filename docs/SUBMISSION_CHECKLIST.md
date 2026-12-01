@@ -52,8 +52,9 @@ Tick items here as they land, in the same pull request as the work.
 - [x] API with per-reviewer keys and audit log; 24-hour upload deletion; CI
 - [x] Telegram bot for photos: private chats, allow-listed users, English replies, nothing stored about users
 - [ ] Bot replies in Nigerian Pidgin
-- [ ] Thumbnails and matched points; pHash-only baseline; confidence intervals
-- [ ] Confirmed items added to the archive (learn loop)
+- [x] Thumbnails and matched points; pHash-only baseline; confidence intervals (code; numbers need a
+      real run, see `EVALUATION_REPORT.md`)
+- [x] Confirmed items added to the archive (learn loop), logged as `archive_add`
 - [ ] Web review screen
 - [ ] Caption and claim matching, per language
 - [ ] Video keyframe matching
@@ -68,7 +69,7 @@ Tick items here as they land, in the same pull request as the work.
 
 ## Known mismatches between docs and code (fix or reword before submission)
 
-- [ ] The archive is described as storing "small thumbnails"; no thumbnails are stored yet. Needed for the
-      side-by-side view.
+- [x] The archive is described as storing "small thumbnails"; no thumbnails are stored yet. Needed for the
+      side-by-side view. (Built; run `python -m eri.cli thumbs` once on the existing archive.)
 - [ ] Rate limits, hashed credentials, encrypted storage and second review are marked planned, not built.
 - [ ] `docs/model_card_v0.1.docx` is the earlier draft; the Markdown files in `docs/` now govern.

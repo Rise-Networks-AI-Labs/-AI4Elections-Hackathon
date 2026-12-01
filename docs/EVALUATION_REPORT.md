@@ -21,6 +21,10 @@ time-to-triage saved, and robustness to paraphrase, typos and code-switching.
 
 ## 3. Baselines
 
+Baseline: rank archive items by the smaller of the pHash and dHash distances and count a match at distance
+≤ 8 (the pipeline's own hash rule); no ORB, no mirror search. `eval/run_eval.py` runs it on the same
+queries and negatives and reports it under `baseline`.
+
 | System | Recall@1 | Recall@5 | False strong rate on negatives |
 |---|---|---|---|
 | pHash/dHash only | `[fill in]` | `[fill in]` | `[fill in]` |
@@ -31,7 +35,8 @@ time-to-triage saved, and robustness to paraphrase, typos and code-switching.
 Per degradation, recall@1: JPEG 100%, half size 97%, 70% crop 87%, caption 97%, screenshot 93%, rotation 100%,
 mirror 100%, WhatsApp-style 90%. Wrong match 1%. Average query 1.5 s (about 20 s before the LSH shortlist).
 
-Confidence intervals: `[fill in: 95% intervals per slice]`. Ablations: `[fill in: without boilerplate suppression,
+Confidence intervals: Wilson 95% intervals, computed by `eval/run_eval.py` for every rate (`*_ci`):
+`[fill in: 95% intervals per slice]`. Ablations: `[fill in: without boilerplate suppression,
 without the spread check, without mirror search]`.
 
 Language slices (caption and claim matching on the organisers' synthetic claims): `[fill in: precision, recall,

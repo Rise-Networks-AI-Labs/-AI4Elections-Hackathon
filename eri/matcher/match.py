@@ -7,10 +7,14 @@ Stage 2  ORB + ratio test + RANSAC homography on candidates
          spread check: inliers must cover >= 8% of the archive image
          mirror search: query is also tried flipped
 Labels   strong / possible / not_found. No combined "fake score".
+Points   every candidate carries its RANSAC inlier pairs [qx, qy, ax, ay] as fractions (0-1) of the
+         submitted image and of the archive image, so a review screen can draw the matched points on
+         both pictures at any size. For a mirrored match, qx is already mapped back to the image as
+         submitted.
 """
 from __future__ import annotations
 
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, field
 
 import cv2
 import numpy as np
@@ -43,6 +47,7 @@ class Candidate:
     hash_distance: int
     mirrored: bool
     meta: dict
+    points: list[list[float]] = field(default_factory=list)
 
 
 def _for_report(c: Candidate) -> dict:
@@ -78,9 +83,11 @@ def _plausible(H: np.ndarray) -> bool:
     return 0.33 <= sx / sy <= 3       # no extreme stretching in one direction
 
 
-def _geometric(q_pts, q_des, a_pts, a_des, a_w, a_h) -> tuple[int, float]:
+def _geometric(q_pts, q_des, a_pts, a_des, a_w, a_h) -> tuple[int, float, np.ndarray, np.ndarray]:
+    """Inlier count, spread, and the inlier points (query, archive) in pixels."""
+    none = np.zeros((0, 2), np.float32)
     if len(q_des) < 2 or len(a_des) < 2:
-        return 0, 0.0
+        return 0, 0.0, none, none
     pairs = cv2.BFMatcher(cv2.NORM_HAMMING).knnMatch(q_des, a_des, k=2)
     good, used = [], set()
     for p in pairs:
@@ -88,17 +95,28 @@ def _geometric(q_pts, q_des, a_pts, a_des, a_w, a_h) -> tuple[int, float]:
             used.add(p[0].trainIdx)
             good.append(p[0])
     if len(good) < 8:
-        return 0, 0.0
+        return 0, 0.0, none, none
     src = q_pts[[m.queryIdx for m in good]].reshape(-1, 1, 2)
     dst = a_pts[[m.trainIdx for m in good]].reshape(-1, 1, 2)
     H, mask = cv2.findHomography(src, dst, cv2.RANSAC, RANSAC_PX)
     if H is None or mask is None or not _plausible(H):
-        return 0, 0.0
-    inlier_pts = dst[mask.ravel().astype(bool)].reshape(-1, 2)
+        return 0, 0.0, none, none
+    keep = mask.ravel().astype(bool)
+    q_in, inlier_pts = src[keep].reshape(-1, 2), dst[keep].reshape(-1, 2)
     if len(inlier_pts) < 3:
-        return len(inlier_pts), 0.0
+        return len(inlier_pts), 0.0, q_in, inlier_pts
     hull_area = cv2.contourArea(cv2.convexHull(inlier_pts))
-    return len(inlier_pts), float(hull_area / (a_w * a_h))
+    return len(inlier_pts), float(hull_area / (a_w * a_h)), q_in, inlier_pts
+
+
+def _point_pairs(q_in, a_in, q_w, q_h, a_w, a_h, mirrored: bool) -> list[list[float]]:
+    """[qx, qy, ax, ay] as fractions of each image's width/height; mirrored query x mapped back."""
+    pairs = []
+    for (qx, qy), (ax, ay) in zip(q_in.tolist(), a_in.tolist(), strict=True):
+        fx = qx / q_w
+        pairs.append([round(1 - fx if mirrored else fx, 4), round(qy / q_h, 4),
+                      round(ax / a_w, 4), round(ay / a_h, 4)])
+    return pairs
 
 
 def _shortlist(archive: Archive, scored: list, des: np.ndarray) -> list:
@@ -115,6 +133,7 @@ def match(archive: Archive, img: np.ndarray, top: int = 5) -> dict:
     items = archive.items()
     best: dict[int, Candidate] = {}
 
+    q_h, q_w = q.shape[:2]
     for variant, mirrored in ((q, False), (cv2.flip(q, 1), True)):
         ph, dh = phash(variant), dhash(variant)
         pts, des = orb_features(variant)
@@ -123,8 +142,9 @@ def match(archive: Archive, img: np.ndarray, top: int = 5) -> dict:
             scored = _shortlist(archive, scored, des)
         for hd, it in scored:
             a_pts, a_des = archive.features(it.id)
-            inl, spread = _geometric(pts, des, a_pts, a_des, it.width, it.height)
-            cand = Candidate(it.id, _label(inl, spread, hd), inl, round(spread, 3), hd, mirrored, it.meta)
+            inl, spread, q_in, a_in = _geometric(pts, des, a_pts, a_des, it.width, it.height)
+            cand = Candidate(it.id, _label(inl, spread, hd), inl, round(spread, 3), hd, mirrored, it.meta,
+                             _point_pairs(q_in, a_in, q_w, q_h, it.width, it.height, mirrored))
             prev = best.get(it.id)
             if prev is None or (LABEL_RANK[cand.label], -cand.inliers) < (LABEL_RANK[prev.label], -prev.inliers):
                 best[it.id] = cand

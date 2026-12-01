@@ -45,7 +45,10 @@
   Uploaded media may show people; it is deleted after 24 hours unless a reviewer saves it (`eri/retention.py`).
 - **Archive:** published fact-check images may show faces of private people. No identification is done. The
   product uses fingerprints, links and metadata. Original images stay on team machines and are never committed
-  or published. Thumbnails are described in the design but **not built yet**.
+  or published. The archive also keeps a small thumbnail per item (longest side 320 px, JPEG) for the
+  side-by-side view; it lives with the archive under `data/` and is never published or committed.
+  A confirmed upload joins the archive only as fingerprints and a thumbnail; the upload itself is still
+  deleted after 24 hours.
 - **Lawful basis:** `[fill in: agreed with the legal/data-protection mentor]`.
 - **Minimisation and retention:** 24-hour upload deletion; no original images in the product.
 - **Access controls:** per-reviewer API keys in the prototype; real logins with hashed credentials **planned**.

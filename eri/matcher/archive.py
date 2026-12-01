@@ -3,10 +3,12 @@
 Layout of an archive directory (gitignored, lives under data/):
     archive.db            item metadata, hashes, reviewer decisions
     features/<id>.npz     ORB points + descriptors after boilerplate suppression
+    thumbs/<id>.jpg       small preview for the side-by-side view (longest side <= THUMB_SIDE px)
     boilerplate.npz       descriptors that recur across many images (logos, banners)
 
-Original images are NOT copied in. The archive keeps fingerprints, links and
-metadata only (model card B5 / datasheet C7). Thumbnails can be added later.
+Original images are NOT copied in. The archive keeps fingerprints, small thumbnails, links and
+metadata only (AGENTS.md rule 8). Archives built before thumbnails existed are filled in with
+`python -m eri.cli thumbs`.
 """
 from __future__ import annotations
 
@@ -30,6 +32,8 @@ BOILERPLATE_DIST = 40         # Hamming distance counted as "the same feature"
 BOILERPLATE_MIN_FRAC = 0.05   # feature seen in >=5% of sampled images (min 3)
 # Descriptor index for the shortlist (FLANN LSH over every stored ORB descriptor; model card A3 stage 1).
 LSH_PARAMS = dict(algorithm=6, table_number=8, key_size=20, multi_probe_level=0)
+THUMB_SIDE = 320              # thumbnail longest side, px
+THUMB_QUALITY = 80            # thumbnail JPEG quality
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS items (
@@ -56,6 +60,14 @@ class Item:
     meta: dict
 
 
+def make_thumbnail(img: np.ndarray, side: int = THUMB_SIDE) -> np.ndarray:
+    h, w = img.shape[:2]
+    scale = side / max(h, w)
+    if scale >= 1:
+        return img
+    return cv2.resize(img, (max(1, round(w * scale)), max(1, round(h * scale))), interpolation=cv2.INTER_AREA)
+
+
 def _now() -> str:
     return datetime.now(UTC).isoformat(timespec="seconds")
 
@@ -64,6 +76,7 @@ class Archive:
     def __init__(self, root: str | Path):
         self.root = Path(root)
         (self.root / "features").mkdir(parents=True, exist_ok=True)
+        (self.root / "thumbs").mkdir(exist_ok=True)
         self.db = sqlite3.connect(self.root / "archive.db", check_same_thread=False)
         self.db.row_factory = sqlite3.Row
         self.db.executescript(SCHEMA)
@@ -128,7 +141,37 @@ class Archive:
         )
         item_id = cur.lastrowid
         np.savez_compressed(self.root / "features" / f"{item_id}.npz", pts=pts, des=des)
+        self._write_thumbnail(item_id, img)
         return item_id
+
+    # ---------- thumbnails ----------
+    def thumbnail_path(self, item_id: int) -> Path:
+        return self.root / "thumbs" / f"{item_id}.jpg"
+
+    def _write_thumbnail(self, item_id: int, img: np.ndarray) -> None:
+        ok, buf = cv2.imencode(".jpg", make_thumbnail(img), [cv2.IMWRITE_JPEG_QUALITY, THUMB_QUALITY])
+        if ok:
+            self.thumbnail_path(item_id).write_bytes(buf.tobytes())
+
+    def backfill_thumbnails(self, images_dir: str | Path) -> dict[str, int]:
+        """Write a thumbnail for every item that has none, from the image it was built from
+        (`file`, relative to images_dir). Items whose image is gone are counted, not failed."""
+        images_dir = Path(images_dir)
+        counts = {"written": 0, "already": 0, "missing_image": 0}
+        for it in self.items():
+            if self.thumbnail_path(it.id).exists():
+                counts["already"] += 1
+                continue
+            try:
+                img = load_image(images_dir / it.meta["file"]) if it.meta.get("file") else None
+            except (ValueError, OSError):        # unreadable or deleted source image
+                img = None
+            if img is None:
+                counts["missing_image"] += 1
+                continue
+            self._write_thumbnail(it.id, normalise(img))
+            counts["written"] += 1
+        return counts
 
     def _find_boilerplate(self, all_des: list[np.ndarray]) -> np.ndarray:
         """Descriptors that recur in many different images: logos, frames, verdict stamps."""
