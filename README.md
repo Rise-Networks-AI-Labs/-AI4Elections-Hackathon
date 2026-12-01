@@ -7,9 +7,26 @@ it found: the closest candidates, their source and date, and each matching signa
 **This tool reports evidence. A person decides.** It never says an item is true, false, fake or genuine.
 "Not found" means "not found in archive of N items". It does not mean the item is new or authentic.
 
-Built for the Rise Networks #AI4Elections Hackathon 2026, Track 1. The governing document is
-`docs/model_card_v0.1.docx` (model card, safety and limitations, datasheet). Rules for contributors and
-AI agents are in `AGENTS.md`.
+**Track:** 1, AI and Trustworthy Electoral Information (problem statement 1B, claim matching, extended to
+images; no fake/real verdicts, as in 1D) | **Team:** Ẹ̀rí | **Status:** Prototype
+
+Built for the Rise Networks #AI4Elections Hackathon 2026. Rules for contributors and AI agents are in
+`AGENTS.md`.
+
+## Documentation
+
+| Document | What it covers |
+|---|---|
+| [Problem statement](docs/PROBLEM_STATEMENT.md) | Which brief, which user, which pain |
+| [Model card](docs/MODEL_CARD.md) | What the matcher does, evaluation, limits, oversight |
+| [Safety and limitations](docs/SAFETY_AND_LIMITATIONS.md) | Rule compliance, risk register, privacy |
+| [Datasheet](docs/DATASHEET.md) | The fact-check image archive and other data used |
+| [Evaluation report](docs/EVALUATION_REPORT.md) | Test sets, baselines, results, failure cases |
+| [Submission checklist](docs/SUBMISSION_CHECKLIST.md) | What is left before 13 December 2026 |
+
+These follow the organisers' templates in
+[Rise-Networks-AI-Labs/-AI4Elections-Hackathon](https://github.com/Rise-Networks-AI-Labs/-AI4Elections-Hackathon).
+`docs/model_card_v0.1.docx` is the earlier combined draft.
 
 ## Status
 
@@ -111,7 +128,26 @@ the note "This tool reports evidence. A person decides." The bot never confirms 
 The bot answers only users in `ERI_BOT_USERS`, and only in private chats; group messages are ignored.
 It stores nothing about users, and the token is redacted from its logs. Photos only for now.
 
-## Licence
+## Accessibility and languages
 
-MIT. See [LICENSE](LICENSE).
+Image matching has no language. Fact-checkers can use Ẹ̀rí from a Telegram chat (plain-text replies, no web page to load); replies are in English. Planned for
+submission: bot replies in Nigerian Pidgin, caption and claim matching reported per language, and a review screen
+that works on a slow connection.
+`[fill in: what is built and measured at submission, and WCAG status]`
+
+## Team and contributions
+
+| Name | Role | GitHub |
+|---|---|---|
+| Mustopha Hammed | Team lead | `[fill in]` |
+| Ogundokun EL Mustapha Abimbola | Backend and AI engineering | [Jacobi100](https://github.com/Jacobi100) |
+
+## Licence and acknowledgements
+
+Code: MIT, see [LICENSE](LICENSE). Documentation: CC BY 4.0. Archive images belong to their publishers and are
+never redistributed. The organisers' synthetic data is CC BY 4.0.
+
+AI assistance: parts of the code, research and documentation were produced with the help of Claude, an AI
+assistant made by Anthropic, under the team's direction. The team reviewed and tested all of it and takes
+responsibility for the submitted work.
 
