@@ -1,91 +1,72 @@
-# Evaluation Report: Ẹ̀rí
+# Evaluation report: Ẹ̀rí
 
-> The figures below come from the team's run, as reported in `README.md` and `docs/model_card_v0.1.docx` A6. **Confirm each one against `data/eval_results.json` before submission.**
+> Organisers' template: `docs/05_templates/EVALUATION_REPORT_TEMPLATE.md`. This file is the "Evidence" item of
+> the submission package (metrics with test-set description, screenshots or recording, failure cases).
+> Numbers below are from the first run; replace them with the final run before 13 December 2026.
 
-1. **Objective and success criteria**
+## 1. Objective and success criteria
 
-   Find the original archive item for a re-shared election image. The targets are:
-   - high recall@5 across common re-share edits;
-   - zero `strong` matches on images that are not in the archive;
-   - an answer in seconds.
+Track 1 brief, problem statement 1B extended to images. Success: the original of a re-shared copy is ranked first
+(recall@1) and in the top 5 (recall@5); unseen images are not matched (false match rate, false strong rate);
+reviewer time is saved. Track 1 also asks for precision and recall per language, calibration and abstention,
+time-to-triage saved, and robustness to paraphrase, typos and code-switching.
 
-   Track 1 criteria are in `track1_information_integrity.md`. Per-language precision and recall do not apply to image matching. Caption/claim matching is not built.
+## 2. Test data
 
-2. **Test data**
-   - **Archive:** 736 images from 636 articles, from 4 outlets, 2023-01-01 to 2026-11-27.
-   - **Positive queries:** a seeded random sample of 30 archive images × 8 synthetic degradations (`eval/degrade.py`), giving 240 queries. Every query is stamped `TEST SAMPLE`. The degradations are:
-     - `jpeg35`: JPEG quality 35;
-     - `half`: half size;
-     - `crop70`: 70% centre crop;
-     - `caption`: a caption bar added;
-     - `screenshot`: a phone screenshot frame;
-     - `rotate5`: a 5° rotation;
-     - `mirror`: flipped;
-     - `whatsapp`: 80% crop, then caption, then 0.6× scale, then JPEG quality 25.
-   - **Negatives:** 188 images from the same outlets' fact-checks published 2019–2022, before the archive window.
-   - **Leakage checks:** near-copies of archive items (hash distance ≤4) are excluded automatically. 7 were removed, leaving 181.
-   - **Held-out status:** the archive is not held out, because positives are degraded copies of archive items by design.
+- Archive: 736 images from 636 articles, 4 outlets, published 1 Jan 2023 to 27 Nov 2026.
+- Queries: a seeded random sample of 30 archive images × 8 degradations = 240 queries, stamped TEST SAMPLE.
+- Negatives: 181 images from fact-checks published 2019–2022.
+- Held-out guarantee and leakage checks: negatives come from an earlier window; near-copies of archive items
+  (hash distance ≤ 4) removed automatically. Seed: `[fill in]`.
 
-3. **Baselines**
+## 3. Baselines
 
-   pHash/dHash-only nearest neighbour: [fill in]. Not yet run.
+| System | Recall@1 | Recall@5 | False strong rate on negatives |
+|---|---|---|---|
+| pHash/dHash only | `[fill in]` | `[fill in]` | `[fill in]` |
+| Full pipeline | 95% | 96% | up to 4.4% (8 of 181, pending human review) |
 
-4. **Results**
+## 4. Results
 
-   | Metric | Value | Test set | Notes |
-   |---|---|---|---|
-   | recall@1 (all) | 95% | 240 queries | Per degradation: jpeg35 100%, half 97%, crop70 87%, caption 97%, screenshot 93%, rotate5 100%, mirror 100%, whatsapp 90% |
-   | recall@5 (all) | 96% | 240 queries | |
-   | Wrong match first | 1% | 240 queries | A different archive item ranked first |
-   | Negatives `possible` | 3 / 181 | negatives | Hash distance 6–8 only, no geometric inliers |
-   | Negatives `strong` | 8 / 181 (up to 4.4%) | negatives | 47–358 inliers and 8–46% spread. These look like the same photo reused in a later fact-check; each pair still needs human review |
-   | Mean seconds per query | 1.5 s | 240 queries | About 20 s before the descriptor shortlist |
+Per degradation, recall@1: JPEG 100%, half size 97%, 70% crop 87%, caption 97%, screenshot 93%, rotation 100%,
+mirror 100%, WhatsApp-style 90%. Wrong match 1%. Average query 1.5 s (about 20 s before the LSH shortlist).
 
-   **Confidence intervals (Wilson 95%):** [fill in].
+Confidence intervals: `[fill in: 95% intervals per slice]`. Ablations: `[fill in: without boilerplate suppression,
+without the spread check, without mirror search]`.
 
-   **Ablation:** without boilerplate suppression and the spread check, every negative matched some archive image, because outlets repeat logos and banners. Both were added in v0.3.
+Language slices (caption and claim matching on the organisers' synthetic claims): `[fill in: precision, recall,
+F1 and abstention rate for en and pcm, then others]`.
 
-5. **Human-in-the-loop impact**
-   - Reviewer time saved: [fill in; no timed user test yet].
-   - Alerts per 1,000 records: not applicable.
-   - Agreement with human labels: [fill in after review of the 8 strong negatives].
+## 5. Human-in-the-loop impact
 
-6. **Robustness**
-   - **Tested:** compression, resizing, cropping, captions, screenshots, rotation, mirroring, and WhatsApp-style combinations.
-   - **Not tested:** heavy edits, collages, large overlays, AI-regenerated images, real (non-synthetic) WhatsApp copies, and low-bandwidth use.
-   - Typos, paraphrase and code-switching do not apply to image matching.
+`[fill in: time to trace N cases with and without Ẹ̀rí; agreement of reviewer decisions with Ẹ̀rí's top candidate;
+matches per 1,000 queries that needed review]`
 
-7. **Usability/accessibility testing**
+## 6. Robustness
 
-   [fill in, or state plainly that no fact-checker was able to test before submission.] The bot reply is plain text. No WCAG audit has been done because there is no web UI.
+Covered: the 8 degradations above. Not yet covered: heavy edits, collages, large overlays, AI-regenerated images,
+real WhatsApp re-shares (`[fill in: real pairs test, 5–10 viral copies against their originals]`), low bandwidth
+(`[fill in: Telegram on a slow connection]`).
 
-8. **Failure cases**
-   - Heavy crops (crop70 recall@1 87%) and WhatsApp-style copies (90%) lose the most features.
-   - Look-alike synthetic scenes reach 12–14 inliers. That is `possible`, never `strong`, which the test suite enforces.
-   - Fixed: logo and banner matches on every negative, by boilerplate suppression plus the spread check.
+## 7. Usability and accessibility testing
 
-9. **Reproducibility**
+`[fill in: participants (consented), tasks, findings; WCAG check of the review screen]`
 
-   ```bash
-   python -m eri.collect --since 2023-01-01 --max-articles 300 --out data
-   python -m eri.collect --outlets cdd,icir,roundcheck,dubawa --since 2019-01-01 --until 2022-12-31 \
-       --max-articles 150 --out data/negatives_src
-   python -m eri.cli build --manifest data/manifest.csv --images data/images --archive data/archive
-   python -m eval.run_eval --archive data/archive --images data/images \
-       --negatives data/negatives_src/images --sample 30
-   ```
+## 8. Failure cases
 
-   - Results are written to `data/eval_results.json`.
-   - Seed: the `run_eval` default `--seed` [fill in: value used].
-   - Environment: Python 3.11; see `requirements.txt`.
-   - Runtime: [fill in].
-   - The synthetic test suite runs with `pytest -q`. CI runs ruff and pytest.
+`[fill in: 3–5 real failures with screenshots (TEST SAMPLE copies only), why they failed, what was tried]`
 
-10. **Conclusion and next steps**
+## 9. Reproducibility
 
-    Image provenance matching works on common re-share edits in a 736-item archive, with no confirmed false `strong` matches so far. Before a real setting, the following need validating:
-    - human review of the 8 strong negatives;
-    - a larger sample, with confidence intervals and the hash-only baseline;
-    - a real-pairs test: viral copy versus original, for 5–10 real fact-checks;
-    - timed checks with fact-checkers;
-    - look-alike scene tests on real images.
+```bash
+python -m eri.cli build --manifest data/manifest.csv --images data/images --archive data/archive
+python -m eval.run_eval --archive data/archive --images data/images \
+    --negatives data/negatives_src/images --sample 30
+```
+
+Environment: `[fill in: OS, Python version, CPU]`. Runtime: `[fill in]`.
+
+## 10. Conclusion and next steps
+
+`[fill in]`. Real-world validation needs a partner fact-checking organisation, outlet permissions and a larger
+set of real viral copies paired with their originals.

@@ -1,38 +1,41 @@
-# Problem Statement: Ẹ̀rí
+# Problem statement: Ẹ̀rí
 
-**Track:** 1, AI and Trustworthy Electoral Information.
+**Brief:** Track 1, AI and Trustworthy Electoral Information. Problem statement **1B (claim matching)**, extended
+from text to images and video, following **1D**'s principle of guiding verification rather than issuing a
+fake/real verdict.
 
-**Brief:** example problem 1B (claim matching), extended from text claims to election images. It follows 1D's principle: the tool guides verification and does not issue a real/fake verdict.
+**User:** fact-checkers and verification editors in the Nigerian Fact-Checkers' Coalition (Dubawa, CDD Fact
+Check, FactCheckHub/ICIR and others), working in election-day situation rooms.
 
-**Team:** Mustopha Hammed (lead) and EL Mustapha Abimbola ([fill in: organiser confirmation of team membership]).
+**Pain.** Old or foreign photos and videos are given new captions and spread as live election news, mostly on
+WhatsApp, X and TikTok. It happens in every recent Nigerian election. A copy is usually cropped, captioned,
+compressed or screen-recorded, which defeats general reverse image search, and there is no shared, searchable
+memory of what Nigerian fact-checkers have already traced. So the same footage is traced by hand, election after
+election, while it spreads.
 
-## Who
-The users are fact-checkers and verification editors at Nigerian fact-checking organisations, such as Dubawa, CDD Fact Check, FactCheckHub (ICIR) and the Nigerian Fact-Checkers' Coalition. Most of all, they are the people staffing election-day situation rooms. The public is not a direct user.
+Recent cases, each caught by hand:
 
-## Pain
-On election days, photos that were already debunked come back with new captions: old violence, crowds from another state, earlier result sheets. Each one is checked again from scratch. Fact-checkers run reverse image searches through general-purpose engines. Those engines index the whole web, not the Nigerian fact-check record, and give no structured evidence the team can log. That costs minutes per item, at the time when minutes matter most.
+| Election | What circulated | What fact-checkers found |
+|---|---|---|
+| Osun, Aug 2026 | Video of the governor "reacting to his 2026 win" | Footage from the 2022 Osun election ([CDD](https://cddfactcheck.org/fact-check-does-video-show-moment-gov-adeleke-reacted-to-declaration-of-2026-osun-election-victory/)) |
+| Osun, Aug 2026 | Voters confronting soldiers | Online since Dec 2024, from Ghana ([Dubawa](https://dubawa.org/misleading-video-portraying-osun-voters-confrontation-with-military-officers-recycled/)) |
+| Osun, Aug 2026 | "Shooting" in Ilesa East, 54,000+ views | Online before the election, not from Ilesa East ([CDD](https://cddfactcheck.org/fact-check-does-video-show-shooting-scene-in-ilesa-east-lga-during-2026-osun-poll/)) |
+| Ekiti, Jun 2026 | People collecting food before the vote | From an Oyo outreach video ([CDD](https://cddfactcheck.org/fact-check-voters-show-off-food-items-ahead-of-the-governorship-election-in-ekiti-state/)) |
+| Anambra, Nov 2025 | Election violence photos | From 2019 in Benue State ([ICIR](https://www.icirnigeria.org/?p=267311)) |
+| Edo, Sep 2024 | Photos of thugs disrupting the poll | From the 2019 and 2023 elections ([TheCable](https://factcheck.thecable.ng/fact-check-images-alleging-disruption-of-edo-election-are-from-2019-2023-polls)) |
 
-## What Ẹ̀rí does
-A fact-checker submits an image through the API or a private Telegram bot. Within about two seconds, Ẹ̀rí searches an archive of images from published Nigerian fact-checks. The report contains:
-- up to 5 candidates, each with outlet, date, title and link;
-- each matching signal shown separately (geometric inliers, spread, hash distance, mirrored);
-- one of three labels: `strong`, `possible` or `not_found`;
-- the archive size and the date it was last updated;
-- the note "This tool reports evidence. A person decides."
+**Why it matters for electoral integrity.** Recycled clips of violence, vote-buying or "results" land on polling
+day and during collation, when they can keep voters at home, provoke clashes or pre-empt official
+announcements. Every minute of manual tracing is a minute of spread.
 
-A named reviewer confirms or rejects each candidate, and every decision goes to an audit log. "Not found" is reported as "not found in archive of N items". It never implies an item is new or authentic.
+**What Ẹ̀rí does.** A fact-checker submits a suspicious image (later a video). Within seconds Ẹ̀rí shows whether
+the same picture appears in an archive of published Nigerian fact-checks, even after cropping, captions,
+screenshots and compression: the source, date, the original side by side and each matching signal. The
+fact-checker confirms or rejects, and confirmed items strengthen the archive for the next election.
 
-## What it does not do
-- It does not judge whether an item or its claim is true.
-- It makes no fraud findings.
-- It takes no automatic action.
-- It does no face recognition.
-- It never accesses INEC or IReV systems.
-- It does not handle video, EC8A result sheets or multilingual claim matching. These are not built in this version; see `SAFETY_AND_LIMITATIONS.md` §4.
+**What it does not do.** It never says an item is true, false, fake or genuine, never alleges fraud, does no face
+recognition, monitors no private groups and takes no action by itself.
 
-## Success looks like
-- The right archive item is in the top 5 for common re-share edits: compression, crop, caption, screenshot, mirror and WhatsApp-style copies.
-- Unseen images get zero confident (`strong`) matches.
-- An answer arrives fast enough for a situation room.
-
-Current measurements are in `EVALUATION_REPORT.md`.
+**Success looks like:** `[fill in: measured time-to-trace with and without Ẹ̀rí for N fact-checkers or simulated
+cases]`; recall@1 on WhatsApp-style copies (currently 90% on a 30-image sample); zero false `strong` matches
+confirmed by human review.

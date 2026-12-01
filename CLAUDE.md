@@ -11,5 +11,7 @@
 - If a task would touch INEC IReV, face recognition, private messages or real result data,
   stop and ask instead of implementing.
 - Never read, print or commit anything under `data/` or `.env`.
-- When you change matcher thresholds or pipeline stages, also list the matching edits needed in
-  `docs/model_card_v0.1.docx` (section A3), because that file is maintained by hand.
+- When you change matcher thresholds or pipeline stages, update `docs/MODEL_CARD.md` in the same
+  change. `docs/model_card_v0.1.docx` is the old draft; do not edit it.
+- Before calling anything "done", check `docs/SUBMISSION_CHECKLIST.md` and tick what the change
+  completes.

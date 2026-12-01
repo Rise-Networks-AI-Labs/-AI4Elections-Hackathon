@@ -1,45 +1,74 @@
-# Submission Checklist: #AI4Elections 2026 (due 13 December 2026)
+# Submission checklist: due 13 December 2026
 
-This checklist follows the "Minimum submission package" in the organisers' `00_general_challenge_rules.md`.
+Source of truth for the rules: [Rise-Networks-AI-Labs/-AI4Elections-Hackathon](https://github.com/Rise-Networks-AI-Labs/-AI4Elections-Hackathon),
+`docs/01_technical_briefs/00_general_challenge_rules.md` and `track1_information_integrity.md`.
+Demo Day and judging: 15–16 December. Final deadline time: to be confirmed by the organisers.
 
-| Item | Requirement | Status | Where |
+Tick items here as they land, in the same pull request as the work.
+
+## Decisions to get from the organisers or mentors (do first)
+
+- [ ] Repo: the rules ask for a **public repo forked from the hackathon template**. Ask whether Jacobi100/Eri
+      (created fresh) is acceptable as a public repo, or move the code into a fork. Owner: `[ ]`
+- [ ] Team: written confirmation that both members are registered (membership was fixed at kickoff). Owner: `[ ]`
+- [ ] Legal/data-protection mentor clinic (clinics run until 30 Nov): archive of copyrighted fact-check images
+      that may show faces. Record the advice in SAFETY_AND_LIMITATIONS.md section 3. Owner: `[ ]`
+- [ ] Permission emails to Dubawa, CDD, FactCheckHub and RoundCheck. Owner: `[ ]`
+
+## Minimum submission package (general rules)
+
+- [ ] Working prototype runs from the README on a clean clone (test it on a fresh machine or Codespace)
+- [ ] Public repo, open licence (code MIT in `LICENSE`; docs CC BY 4.0 stated in README)
+- [ ] Problem statement, at most one page: `docs/PROBLEM_STATEMENT.md`
+- [ ] Methodology: approach, data used, evaluation method (README "How it works" + `docs/EVALUATION_REPORT.md`)
+- [ ] Evidence: metrics with test-set description, screenshots or recording, failure cases: `docs/EVALUATION_REPORT.md`
+- [ ] Model card: `docs/MODEL_CARD.md`, every `[fill in]` resolved or stated as not done
+- [ ] Safety and limitations: `docs/SAFETY_AND_LIMITATIONS.md`, signed statement
+- [ ] Datasheet: `docs/DATASHEET.md`, including checksum of the manifest
+- [ ] Demo video, 3 minutes or less
+
+## Before the repo goes public
+
+- [ ] `git log --all -- data .env` shows nothing ever committed; no images, manifest or archive DB in history
+- [ ] Telegram bot token and reviewer API keys rotated (they appeared in screenshots); new values only in `.env`
+- [ ] Contact email in docs agreed by the team
+- [ ] No real archive images in screenshots or the demo video; use TEST SAMPLE copies or synthetic scenes
+
+## Judging rubric coverage
+
+| Criterion | Weight | Where Ẹ̀rí shows it | Status |
 |---|---|---|---|
-| Working prototype | Runs from the repo following the README; a demo link or reproducible setup | Image matching, API, Telegram bot and collector work | `README.md` |
-| Repository | Public repo **forked from the hackathon template**, with an open licence | Open: `Jacobi100/Eri` is standalone, not a fork. MIT licence present | ask organisers |
-| Problem statement | Which brief, which user, which pain (≤1 page) | Draft | `docs/PROBLEM_STATEMENT.md` |
-| Methodology | Approach, data used, evaluation method | Covered across the model card, datasheet and evaluation report | `docs/MODEL_CARD.md`, `docs/DATASHEET.md`, `docs/EVALUATION_REPORT.md` |
-| Evidence | Metrics with test-set description, screenshots/recording, failure cases | Metrics drafted; numbers to confirm; screenshots [fill in] | `docs/EVALUATION_REPORT.md` |
-| Model/System Card | `MODEL_CARD.md` template | Draft | `docs/MODEL_CARD.md` |
-| Safety and Limitations | `SAFETY_AND_LIMITATIONS.md` template | Draft; statement needs a signature | `docs/SAFETY_AND_LIMITATIONS.md` |
-| Data Sheet | `DATASHEET.md` template | Draft; per-outlet counts [fill in] | `docs/DATASHEET.md` |
-| Demo video | 3 minutes max | Not started | [fill in] |
+| Technical functionality and innovation | 25% | Crop-robust matching, LSH shortlist, live demo | `[ ]` |
+| Electoral relevance and practical usefulness | 20% | Real 2024–2026 cases, fact-checker test | `[ ]` |
+| Cybersecurity, privacy and responsible AI | 20% | No verdicts, audit log, 24 h deletion, INEC block, safety doc | `[ ]` |
+| Inclusion and multilingual | 15% | Caption and claim matching per language (en, pcm), bot replies in English and Pidgin, low-bandwidth Telegram | `[ ]` |
+| Scalability and feasibility | 15% | 1.5 s queries at 736 items, offline mode, partner handover path | `[ ]` |
+| Demonstration and documentation | 5% | Video, templates complete | `[ ]` |
 
-## Before submission
-- [ ] Confirm every figure in `EVALUATION_REPORT.md` against `data/eval_results.json`.
-- [ ] Fill every `[fill in]`, or replace it with a plain "not done".
-- [ ] Get written team-membership confirmation from the organisers.
-- [ ] Resolve the "forked from the hackathon template" requirement with the organisers.
-- [ ] Get the outcome of the legal/data-protection clinic on the archive of copyrighted images, and record the lawful basis.
-- [ ] Add the AI-assistance disclosure (model card B9) to the README.
-- [ ] Sign the statement in `SAFETY_AND_LIMITATIONS.md` §6.
+## Built so far (keep in step with AGENTS.md)
 
-## Doc vs code mismatches (flagged, not fixed)
-These were found while writing these docs. Each needs a decision: change the code, or change the text.
+- [x] Image matcher, archive of 736 images, first eval (95% recall@1 on 240 queries)
+- [x] Archive collector with INEC/IReV block
+- [x] API with per-reviewer keys and audit log; 24-hour upload deletion; CI
+- [x] Telegram bot for photos: private chats, allow-listed users, English replies, nothing stored about users
+- [ ] Bot replies in Nigerian Pidgin
+- [ ] Thumbnails and matched points; pHash-only baseline; confidence intervals
+- [ ] Confirmed items added to the archive (learn loop)
+- [ ] Web review screen
+- [ ] Caption and claim matching, per language
+- [ ] Video keyframe matching
+- [ ] EC8A on synthetic sheets (stretch)
 
-1. **Thumbnails.**
-   - `AGENTS.md` rule 8 says "the archive stores fingerprints, small thumbnails...".
-   - The `.docx` (B1, B4, B5, C2, C7) says the same.
-   - The code stores no thumbnails (`eri/matcher/archive.py:8-9`).
-2. **The "Learn" step and archive additions.**
-   - `AGENTS.md` user flow step 6 says confirmed items join the archive.
-   - Rule 4 says every archive addition is written to `audit_log`.
-   - `.docx` B2 says every archive addition carries the approver's name.
-   - In the code, `Archive.add_item` exists but nothing calls it. The decision route only logs the decision.
-3. **Type recognition.** `AGENTS.md` user flow step 2 ("Recognise type") is not implemented. Only images are accepted.
-4. **README status line.** `README.md:16-18` says the Telegram bot is not built. It is built (`eri/bot/`, commit ae96731) and documented further down the same README.
-5. **Security controls.** `.docx` B5 lists "login for verified fact checkers, rate limiting, hashed credentials, encrypted storage". The code has plain-text API keys from `.env` and no rate limits or encryption. `AGENTS.md` roadmap item 8 correctly lists these as pre-pilot work.
-6. **Misuse mitigations.**
-   - `.docx` B1 lists "Rate limits. Terms of use" against misuse, and "Second review for contested items. Items can be reversed" against archive poisoning.
-   - None of these is built.
-7. **IReV wording.** `.docx` B4 says any later IReV use "will be gentle, approved, and documented". `AGENTS.md` rule 5 is stricter: written INEC authorisation first, and the mock reference service only.
-8. **Team member name.** The `.docx` A1 lists "Ogundokun EL Mustapha Abimbola, subject to organiser approval". `AGENTS.md` lists "EL Mustapha Abimbola". Confirm which form to use.
+## Track 1 success criteria
+
+- [ ] Precision and recall per language (en, pcm, then others)
+- [ ] Calibration and abstention rate
+- [ ] Time-to-triage saved for a reviewer (simulated is acceptable)
+- [ ] Robustness to paraphrase, typos and code-switching (captions) and to re-share edits (images)
+
+## Known mismatches between docs and code (fix or reword before submission)
+
+- [ ] The archive is described as storing "small thumbnails"; no thumbnails are stored yet. Needed for the
+      side-by-side view.
+- [ ] Rate limits, hashed credentials, encrypted storage and second review are marked planned, not built.
+- [ ] `docs/model_card_v0.1.docx` is the earlier draft; the Markdown files in `docs/` now govern.
