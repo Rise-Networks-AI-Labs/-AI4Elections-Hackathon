@@ -70,8 +70,11 @@ python -m eri.collect --outlets dubawa,cdd,icir,thecable,roundcheck --since 2023
 python -m eri.collect --outlets dubawa,cdd,icir,thecable,roundcheck --since 2023-01-01 \
     --max-articles 300 --out data
 
-# 3. Build the archive from the manifest.
+# 3. Build the archive from the manifest. Each item gets a 320 px JPEG thumbnail.
 python -m eri.cli build --manifest data/manifest.csv --images data/images --archive data/archive
+
+# An archive built before thumbnails existed: write the missing ones (nothing else changes).
+python -m eri.cli thumbs --images data/images --archive data/archive
 ```
 
 How the collector behaves:
@@ -112,6 +115,21 @@ uvicorn eri.api.main:app --reload       # needs ERI_REVIEWER_KEYS in .env; docs 
 python -m eri.bot                       # Telegram bot; needs the API running (see below)
 python -m eri.retention                 # deletes uploads older than 24 h; schedule hourly
 ```
+
+The eval prints recall@1 and recall@5 per degradation with a Wilson 95% confidence interval, next to a
+pHash/dHash-only baseline run on the same queries, and writes everything to `data/eval_results.json`.
+
+**Review and learn (API).** Each report candidate carries its matched point pairs (`points`: query x, y and
+archive x, y as fractions of each image), and `GET /items/{id}/thumbnail` returns the archive item's
+thumbnail, so a review screen can show both pictures side by side. A reviewer then calls
+`POST /reports/{id}/decision` once per report:
+
+- `confirm` adds the submitted image to the archive under the reviewer's name, with the confirmed
+  candidate's source details, so the next copy is found directly. Both the decision and the addition
+  are written to `audit_log`.
+- `reject` adds nothing and is logged.
+- A second decision on the same report is refused (409). If the upload was already deleted by the
+  24-hour job, nothing is recorded (410).
 
 ## Telegram bot
 

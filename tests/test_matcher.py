@@ -96,7 +96,9 @@ def test_outlet_verdict_labels_stripped_from_report(built):
 def test_eval_sample_is_seeded_and_sized(built):
     arch, images, _ = built
     a = evaluate(arch, images, None, sample=3, seed=1)
-    assert a["evaluated_items"] == 3 and all(v["n"] == 3 for v in a["degradations"].values())
+    per_slice = {k: v for k, v in a["degradations"].items() if k != "all"}
+    assert a["evaluated_items"] == 3 and all(v["n"] == 3 for v in per_slice.values())
+    assert a["degradations"]["all"]["n"] == 3 * len(per_slice)
     b = evaluate(arch, images, None, sample=3, seed=1)
     a.pop("seconds_per_query"), b.pop("seconds_per_query")
     assert a == b

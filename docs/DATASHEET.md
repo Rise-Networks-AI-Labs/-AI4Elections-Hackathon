@@ -15,7 +15,8 @@
    | Record | One image from a published fact-check: its fingerprints (pHash, dHash, ORB features), article link, image link, publication date, title and description with outlet verdict labels removed, an election tag when the link or title names one, and a reviewer status |
    | Count | 736 images from 636 articles |
    | Fields | `file, source_url, outlet, published, title, description, image_url, election`; reviewer fields `status, reviewer, verdict` (the verdict column is never shown in reports) |
-   | Labels | None at collection. Reviewers mark items confirmed or unconfirmed |
+   | Thumbnail | `thumbs/<id>.jpg`, longest side 320 px, JPEG quality 80, for the side-by-side view |
+| Labels | None at collection. Items added by a reviewer's `confirm` (the learn step) are stored with status `confirmed` and the reviewer's name |
    | Class balance | By outlet: `[fill in]`. By election: `[fill in]` |
    | Missing data | Election tag empty when the link or title names no election |
    | Synthetic, public or authorised | Public: published fact-check pages |

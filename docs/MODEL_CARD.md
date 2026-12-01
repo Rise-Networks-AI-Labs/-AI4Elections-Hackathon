@@ -111,7 +111,9 @@ are removed from the negatives automatically.
 ## Uncertainty and abstention
 
 - Three labels only: `strong`, `possible`, `not_found`. No combined score.
-- Each signal is shown separately: geometric inliers, spread, hash distance.
+- Each signal is shown separately: geometric inliers, spread, hash distance. Each candidate also lists its
+  matched point pairs (fractions of the submitted and the archive image), so a reviewer can see where the
+  two pictures agree rather than only how many points do.
 - `strong`: at least 25 inliers and spread of at least 8%. `possible`: at least 12 inliers and spread of at
   least 8%, or hash distance 8 or less. Everything else: `not_found`.
 - `possible` exists so that uncertain cases go to a person instead of being forced into a yes or no.
@@ -122,7 +124,10 @@ are removed from the negatives automatically.
 - A verified fact-checker reviews every match, confirms or rejects it, writes any verdict and decides what is
   published.
 - Every confirm or reject is written to `audit_log` with the reviewer's name, time and report ID.
-- Nothing is added to the archive without a named reviewer. The tool never posts, reports or removes anything.
+- Nothing is added to the archive without a named reviewer. When a reviewer confirms a candidate, the
+  submitted image joins the archive under that reviewer's name with the confirmed candidate's source details,
+  and the addition is logged as `archive_add`. A reject adds nothing. One decision per report.
+- The tool never posts, reports or removes anything.
 
 ## Ethical and legal considerations
 
