@@ -18,6 +18,8 @@ from the official copy. **It gives evidence. Humans give the verdict.**
 
 The governing document is `docs/model_card_v0.1.docx` (model card, safety & limitations,
 datasheet). If code and that document disagree, stop and flag it. Do not silently pick one.
+The organiser-template submission docs are in `docs/*.md` (MODEL_CARD, SAFETY_AND_LIMITATIONS,
+DATASHEET, PROBLEM_STATEMENT, EVALUATION_REPORT, SUBMISSION_CHECKLIST); keep them in sync too.
 
 ## User flow
 
