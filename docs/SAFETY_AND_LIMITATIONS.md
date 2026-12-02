@@ -63,6 +63,9 @@
 - Heavy edits, collages, large overlays and AI-regenerated images were not tested and can defeat matching.
   AI-generated images with no earlier original are always "not found".
 - Flat graphics and look-alike scenes (crowds, queues, polling units) match less reliably.
+- A shared logo or header can produce a `strong` match between different photos when the matched
+  points sit in a small area; the separate spread signal shows this to the reviewer.
+- Flat graphics can produce a `possible` match on hash distance alone with no matched points.
 - Thresholds were set on small tests and checked unchanged on a sample of 30 archive images; each figure could
   be several points off.
 - Synthetic degradations do not fully reproduce real WhatsApp re-shares.

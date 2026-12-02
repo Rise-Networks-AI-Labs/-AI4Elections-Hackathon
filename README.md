@@ -30,25 +30,27 @@ These follow the organisers' templates in
 
 ## Status
 
-Prototype. Image matching, the evaluation tools, the 24-hour upload deletion job, a review API and the
-archive collector are in the repository. Video, the EC8A comparator, the Telegram bot and the review
-screen are not built yet.
+Prototype. Image matching, the evaluation tools, the 24-hour upload deletion job, a review API, the
+archive collector and a Telegram bot for photos (private chats, allow-listed reviewers, English replies)
+are in the repository. Video, caption and claim matching, the EC8A comparator and the web review screen
+are not built yet.
 
 First measurement on the real archive (736 images from 636 articles, 4 outlets, since 2023-01-01):
 a seeded sample of 30 images, each put through the 8 test degradations (240 queries). The right
 original was the top candidate in 95% of queries (87–100% per degradation) and in the top 5 in 96%.
-A different archive item came first in 1%. A query takes 1.5 s on average.
+A different archive item came first in 1%. A query takes 0.73 s on average. Recall@1 is 95% (95%
+confidence interval 92–97%), against 33% (27–39%) for a pHash/dHash-only baseline on the same queries.
 
-Negatives (181 fact-check images from 2019–2022, not in the archive): 3 `possible` matches on hash
-distance alone and 8 `strong` matches. The 8 have 47–358 matching points, well above what unrelated
-look-alike scenes reach, which suggests the same photo reused in a later fact-check. Each pair still
-needs a person to check it, so for now the false strong rate is "up to 4.4%". The sample is small, so
-every figure here could be several points off.
+Negatives (181 fact-check images from 2019–2022, not in the archive): before review the pipeline
+reported 8 `strong` and 3 `possible` matches. The team reviewed each pair: 7 of the 8 `strong` were the
+same photo reused in a later fact-check, so they are correct matches and were removed. On the remaining
+174 negatives the false strong rate is 0.6% (1 of 174, 95% CI 0.1–3.2%) and the false match rate is 2.3%
+(4 of 174, 0.9–5.8%). The sample is small, so every figure here could be several points off.
 
 ## Setup
 
 ```bash
-python3.11 -m venv .venv && source .venv/bin/activate
+python3.14 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
 cp .env.example .env        # then set real reviewer keys; never commit .env
 pytest -q

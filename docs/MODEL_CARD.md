@@ -64,26 +64,28 @@ two outlets are kept out of the negatives, because matching them is correct.
 
 | Slice (degradation) | n | Precision | Recall@1 | F1 | Notes |
 |---|---|---|---|---|---|
-| JPEG quality 35 | 30 | `[fill in]` | 100% | `[fill in]` | |
-| Half size | 30 | `[fill in]` | 97% | `[fill in]` | |
-| 70% centre crop | 30 | `[fill in]` | 87% | `[fill in]` | Weakest slice |
-| Caption bar | 30 | `[fill in]` | 97% | `[fill in]` | |
-| Phone screenshot frame | 30 | `[fill in]` | 93% | `[fill in]` | |
-| 5° rotation | 30 | `[fill in]` | 100% | `[fill in]` | |
-| Mirror | 30 | `[fill in]` | 100% | `[fill in]` | |
-| WhatsApp-style (crop, caption, shrink, JPEG) | 30 | `[fill in]` | 90% | `[fill in]` | Closest to real re-shares |
-| **All** | 240 | `[fill in]` | 95% (recall@5 96%) | `[fill in]` | Wrong match 1%; 1.5 s average query |
+| JPEG quality 35 | 30 | `[fill in]` | 100% (89–100%) | `[fill in]` | |
+| Half size | 30 | `[fill in]` | 97% (83–99%) | `[fill in]` | |
+| 70% centre crop | 30 | `[fill in]` | 87% (70–95%) | `[fill in]` | Weakest slice |
+| Caption bar | 30 | `[fill in]` | 97% (83–99%) | `[fill in]` | |
+| Phone screenshot frame | 30 | `[fill in]` | 93% (79–98%) | `[fill in]` | |
+| 5° rotation | 30 | `[fill in]` | 100% (89–100%) | `[fill in]` | |
+| Mirror | 30 | `[fill in]` | 100% (89–100%) | `[fill in]` | |
+| WhatsApp-style (crop, caption, shrink, JPEG) | 30 | `[fill in]` | 90% (74–97%) | `[fill in]` | Closest to real re-shares |
+| **All** | 240 | `[fill in]` | 95% (92–97%) (recall@5 96%) | `[fill in]` | Wrong match 1%; 0.73 s average query |
 
 | Negatives | n | Result |
 |---|---|---|
-| Fact-check images 2019–2022, not in the archive | 181 | 3 `possible` (hash distance 6–8, no inliers); 8 `strong` with 47–358 inliers, likely the same photo reused later. Pending human review, so the false strong rate is reported as **up to 4.4%** |
+| Fact-check images 2019–2022, not in the archive | 181 | After human review, 7 strong matches were the same photo reused (correct, removed). On the remaining 174: false strong 0.6% (1, 95% CI 0.1–3.2%); false match 2.3% (4, 0.9–5.8%) |
 
 **Language slices:** image matching has no language. Caption and claim matching, once built, will be reported
 per language (English, Pidgin, then others): `[fill in]`.
 
-**Baseline:** `[fill in: pHash/dHash only vs the full pipeline, same 240 queries and 181 negatives]`.
+**Baseline:** pHash/dHash only, same 240 queries and 181 negatives: recall@1 33% (27–39%), recall@5 33%, false
+match 1.1% (0–4%) before review. It finds none of the 70% crops, screenshots or WhatsApp-style copies (0%).
 
-**Confidence intervals:** `[fill in: 95% intervals for recall@1 per slice; with n = 30 each figure can move several points]`.
+**Confidence intervals:** Wilson 95% intervals, shown in the table. With n = 30 per slice, an interval can span
+25 points (70% crop: 70–95%).
 
 **Leakage checks:** negatives come from an earlier date window; near-copies of archive items (hash distance ≤ 4)
 are removed from the negatives automatically.
@@ -98,7 +100,11 @@ are removed from the negatives automatically.
 | Flat graphics | Diagrams, plain backgrounds | Few local features, weaker matching | Fact-checkers |
 | Not tested | Heavy edits, collages, large overlays, AI-regenerated images | Unknown; likely missed | The public |
 
-`[fill in: the outcome of the human review of the 8 strong negatives, and 2–3 real failure examples with screenshots]`
+Human review of the negatives (team, 2 Dec 2026): 7 of the 8 `strong` were the same photo reused years later
+(correct matches, removed); 1 `strong` was wrong, from a shared element such as a logo or header; the 3
+`possible` were wrong, on hash distance alone with 0 matched points. Details in `docs/EVALUATION_REPORT.md`
+section 8. The failures are described in text, without screenshots: they are real published images, and test
+copies are never published.
 
 ## Fairness and bias
 
