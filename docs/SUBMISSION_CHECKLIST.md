@@ -32,7 +32,7 @@ Tick items here as they land, in the same pull request as the work.
 - [ ] `git log --all -- data .env` shows nothing ever committed; no images, manifest or archive DB in history
 - [ ] Telegram bot token and reviewer API keys rotated (they appeared in screenshots); new values only in `.env`
 - [ ] Contact email in docs agreed by the team
-- [ ] No real archive images in screenshots or the demo video; use TEST SAMPLE copies or synthetic scenes
+- [ ] No real archive images in screenshots or the demo video; use synthetic scenes only (TEST SAMPLE copies of real images are never published either)
 
 ## Judging rubric coverage
 
@@ -42,7 +42,7 @@ Tick items here as they land, in the same pull request as the work.
 | Electoral relevance and practical usefulness | 20% | Real 2024–2026 cases, fact-checker test | `[ ]` |
 | Cybersecurity, privacy and responsible AI | 20% | No verdicts, audit log, 24 h deletion, INEC block, safety doc | `[ ]` |
 | Inclusion and multilingual | 15% | Caption and claim matching per language (en, pcm), bot replies in English and Pidgin, low-bandwidth Telegram | `[ ]` |
-| Scalability and feasibility | 15% | 1.5 s queries at 736 items, offline mode, partner handover path | `[ ]` |
+| Scalability and feasibility | 15% | 0.73 s queries at 736 items, offline mode, partner handover path | `[ ]` |
 | Demonstration and documentation | 5% | Video, templates complete | `[ ]` |
 
 ## Built so far (keep in step with AGENTS.md)
@@ -52,8 +52,10 @@ Tick items here as they land, in the same pull request as the work.
 - [x] API with per-reviewer keys and audit log; 24-hour upload deletion; CI
 - [x] Telegram bot for photos: private chats, allow-listed users, English replies, nothing stored about users
 - [ ] Bot replies in Nigerian Pidgin
-- [x] Thumbnails and matched points; pHash-only baseline; confidence intervals (code; numbers need a
-      real run, see `EVALUATION_REPORT.md`)
+- [x] Thumbnails and matched points; pHash-only baseline; confidence intervals (measured, seed 0:
+      recall@1 95% (92–97%) vs baseline 33% (27–39%), see `EVALUATION_REPORT.md`)
+- [x] 8 strong negatives reviewed (team, 2 Dec 2026): 7 reused photos removed, 1 wrong `strong`; recorded
+      in `EVALUATION_REPORT.md` section 8
 - [x] Confirmed items added to the archive (learn loop), logged as `archive_add`
 - [ ] Web review screen
 - [ ] Caption and claim matching, per language

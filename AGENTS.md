@@ -157,7 +157,7 @@ suite requires **zero false `strong` matches**.
 ## Commands
 
 ```bash
-python3.11 -m venv .venv && source .venv/bin/activate
+python3.14 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
 cp .env.example .env
 
@@ -183,9 +183,9 @@ Manifest CSV columns: `file, source_url, outlet, published, title, description` 
 ## Roadmap (in priority order, to the 13 December submission)
 
 Done: real archive (736 images, 4 outlets; TheCable skipped, Cloudflare), first eval, LSH
-shortlist (1.5 s average query), Telegram bot for photos (`eri/bot/`, English replies, private
-chats, allow-listed users). Items 1 and 2 below are built (`feat/evidence-and-learn`); their
-baseline and interval numbers still need a real eval run. Revisit embeddings + FAISS only if eval shows the shortlist
+shortlist (0.73 s average query), Telegram bot for photos (`eri/bot/`, English replies, private
+chats, allow-listed users). Items 1 and 2 below are built (`feat/evidence-and-learn`); baseline and
+interval numbers measured (seed 0, `docs/EVALUATION_REPORT.md`). Revisit embeddings + FAISS only if eval shows the shortlist
 losing recall or speed past ~3,000 items.
 
 1. **Evidence for the side-by-side view (1–3 Dec).** Store a small thumbnail per archive item
@@ -229,3 +229,20 @@ losing recall or speed past ~3,000 items.
   legal considerations) and the README.
 - When a pull request finishes a checklist item, tick it in `docs/SUBMISSION_CHECKLIST.md` in the
   same pull request, and replace the matching `[fill in]` in `docs/` with the measured value.
+
+## Workflow (every task)
+
+Work in four phases, in order. Don't skip ahead.
+
+1. **Explore.** Read the files the task touches, their tests and the docs that describe them.
+   Read; don't edit. Note anything in code or docs that contradicts the task or these rules.
+2. **Plan.** Before writing code, post a short plan: what will change and in which files,
+   the tests to add or change, the docs to update, and any risks or open questions.
+   Wait for the user's go-ahead on anything non-trivial (new modules, changed thresholds,
+   schema or API changes, anything touching the non-negotiable rules).
+3. **Code.** Implement the plan in small steps. Add tests alongside the code (synthetic data
+   only). Update docs/ and tick docs/SUBMISSION_CHECKLIST.md in the same change. If the plan
+   turns out wrong, stop and re-plan rather than improvising.
+4. **Review/Commit.** Run `ruff check .` and `pytest -q`. Re-read the diff against the
+   non-negotiable rules and wording rules. Summarise what changed, what was tested and what
+   is left. The user reviews and commits; don't push to main.
