@@ -111,8 +111,14 @@ eri/
                   + LSH descriptor index
     match.py      the A3 pipeline and labels; matched point pairs per candidate
   api/main.py     FastAPI: /submit, /reports/{id}, /reports/{id}/decision (confirm adds the
-                  submitted image to the archive), /items/{id}/thumbnail
-  bot/            Telegram bot (long polling) -> POST /submit; private chats, allow-listed users only
+                  submitted image to the archive), /items/{id}/thumbnail, /claims/match
+  claims/         caption and claim matching (build plan B1)
+    known_claims.csv  the organisers' 207 synthetic claim texts in 16 families, labels dropped
+    known.py      loads them; SOURCE (commit, date, licence)
+    embed.py      paraphrase-multilingual-MiniLM-L12-v2 via ONNX Runtime; one-time download to ERI_MODELS
+    match.py      char 3-5-gram TF-IDF (wording) + embeddings (meaning); labels from thresholds.json
+  bot/            Telegram bot (long polling) -> POST /submit, POST /claims/match; private chats,
+                  allow-listed users only
   collect/        archive collector: public fact-check pages -> data/manifest.csv + data/images/
     http.py       polite client: robots.txt + Crawl-delay, 2-3 s pause, retries, INEC/IReV hard block
     sources.py    one adapter per outlet (WordPress REST API), body + featured images, election filter
@@ -123,6 +129,8 @@ eval/
   degrade.py      the 8 synthetic degradations (+ TEST SAMPLE stamp)
   run_eval.py     recall@1, recall@5, found, wrong match, false match rate; Wilson 95% CIs;
                   pHash/dHash-only baseline
+  run_claims_eval.py  claim matching per language and kind, test families only; --tune on the others
+  claims/         claim families, variants (en, pcm, mixed), unseen claims; make_typos.py
 tests/            pytest; synthetic.py makes test scenes with a shared fake logo
 data/             GITIGNORED: archive/, images/, uploads/, negatives/
 docs/             MODEL_CARD, SAFETY_AND_LIMITATIONS, DATASHEET, PROBLEM_STATEMENT,
@@ -175,6 +183,9 @@ python -m eval.run_eval --archive data/archive --images data/images \
 uvicorn eri.api.main:app --reload           # needs ERI_REVIEWER_KEYS in .env
 python -m eri.bot                           # needs TELEGRAM_BOT_TOKEN, ERI_BOT_USERS; API running
 python -m eri.retention                     # schedule hourly
+python -m eri.claims download               # once: embedding model (about 470 MB) into data/models
+python -m eval.run_claims_eval --tune       # claim thresholds from the tuning families
+python -m eval.run_claims_eval              # per-language claim matching results, test families
 ```
 
 Manifest CSV columns: `file, source_url, outlet, published, title, description` (required), plus
@@ -200,7 +211,8 @@ losing recall or speed past ~3,000 items.
    or profiles stored.
 4. **Web review UI (3–5 Dec):** side-by-side view, top 5 candidates, separate signals,
    confirm/reject, works on a slow connection.
-5. **Multilingual caption/claim matching (4–6 Dec)** on the organisers'
+5. **Multilingual caption/claim matching (4–6 Dec)**: built (`feat/claim-matching`, `eri/claims/`);
+   numbers wait for the native-speaker review of the Pidgin test texts. On the organisers'
    `misinformation_claims_synthetic.jsonl`: TF-IDF baseline, then multilingual sentence
    embeddings; precision, recall, F1 and abstention rate **reported per language** (en, pcm
    first); abstain when unsure. Never output the claims' true/false labels as a verdict; they are

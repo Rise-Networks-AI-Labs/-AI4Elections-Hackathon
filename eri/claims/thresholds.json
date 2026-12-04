@@ -1,0 +1,30 @@
+{
+  "tuned": true,
+  "note": "Chosen on the tuning split by python -m eval.run_claims_eval --tune",
+  "seed": 0,
+  "tuning_families": [
+    "F02",
+    "F03",
+    "F04",
+    "F06",
+    "F10",
+    "F11",
+    "F12",
+    "F15"
+  ],
+  "draft_rows_at_tuning": 0,
+  "main": {
+    "weight": 0.4,
+    "strong": 0.733,
+    "possible": 0.46,
+    "tuning_f1": 0.9577,
+    "tuning_unseen_matched": 0
+  },
+  "baseline": {
+    "weight": 0.0,
+    "strong": 0.73,
+    "possible": 0.486,
+    "tuning_f1": 0.9143,
+    "tuning_unseen_matched": 0
+  }
+}

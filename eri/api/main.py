@@ -7,6 +7,10 @@ POST /reports/{id}/decision   reviewer confirms or rejects a candidate (audit-lo
                               under the reviewer's name (the learn step), logged as `archive_add`;
                               "reject" adds nothing.
 GET  /items/{id}/thumbnail    small JPEG preview of an archive item, for the side-by-side view
+POST /claims/match            match a caption or claim text against the known claims (eri.claims). The text
+                              is kept in uploads/<id>.txt, so it is deleted after 24 hours like images; the
+                              stored report holds only the candidates. Decisions on claim reports are not
+                              built yet.
 
 Auth for the prototype: each reviewer has an API key in ERI_REVIEWER_KEYS
 ("alice:key1,bob:key2"), sent as the X-API-Key header. Replace with real logins +
@@ -26,8 +30,9 @@ from typing import Literal
 
 from fastapi import Depends, FastAPI, File, Header, HTTPException, UploadFile
 from fastapi.responses import FileResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
+from eri.claims.match import MAX_CHARS, ClaimMatcher, default_matcher
 from eri.config import load_env
 from eri.matcher.archive import Archive
 from eri.matcher.features import decode_bytes, load_image
@@ -51,6 +56,8 @@ CREATE TABLE IF NOT EXISTS audit_log (
 """)
 
 _DECIDE_LOCK = threading.Lock()   # one decision per report, even when two arrive at once
+_CLAIMS_LOCK = threading.Lock()
+_claims: ClaimMatcher | None = None   # built on the first claim request (loads the model once)
 
 _KEYS = {k: name for name, k in
          (pair.split(":", 1) for pair in os.getenv("ERI_REVIEWER_KEYS", "").split(",") if ":" in pair)}
@@ -131,6 +138,8 @@ def _decide(rid: str, d: Decision, who: str) -> dict:
     if not row:
         raise HTTPException(404, "No such report")
     report = json.loads(row[0])
+    if report.get("kind") == "claim":
+        raise HTTPException(400, "Decisions on claim reports are not built yet; nothing was recorded.")
     if report.get("status", "unconfirmed") != "unconfirmed":
         raise HTTPException(409, f"Report already {report['status']} by {report.get('decided_by')}")
     cand = next((c for c in report["candidates"] if c["item_id"] == d.item_id), None)
@@ -171,3 +180,30 @@ def thumbnail(item_id: int, who: str = Depends(reviewer)):
     if not p.is_file():
         raise HTTPException(404, "No thumbnail for this item (run: python -m eri.cli thumbs)")
     return FileResponse(p, media_type="image/jpeg")
+
+
+class ClaimText(BaseModel):
+    text: str = Field(min_length=1, max_length=MAX_CHARS)
+
+
+def claims_matcher() -> ClaimMatcher:
+    global _claims
+    with _CLAIMS_LOCK:
+        if _claims is None:
+            _claims = default_matcher()
+        return _claims
+
+
+@app.post("/claims/match")
+def claims_match(body: ClaimText, who: str = Depends(reviewer)):
+    text = body.text.strip()
+    if not text:
+        raise HTTPException(422, "Empty text")
+    rid = uuid.uuid4().hex
+    (UPLOADS / f"{rid}.txt").write_text(text, encoding="utf-8")   # deleted after 24h by eri.retention
+    t = time.perf_counter()
+    report = claims_matcher().match(text)
+    report.update(id=rid, seconds=round(time.perf_counter() - t, 2), status="unconfirmed")
+    db.execute("INSERT INTO reports VALUES (?,?,?,?)", (rid, who, _now(), json.dumps(report)))
+    db.commit()
+    return report

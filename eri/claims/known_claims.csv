@@ -1,0 +1,208 @@
+claim_id,family_id,text
+CLM-0001,F02,Materials for Ogun LGA-1 arrived two hours late according to the observer group.
+CLM-0002,F12,I heard something is wrong with the new voting app.
+CLM-0003,F02,Materials for Osun LGA-1 arrived two hours late according to the observer group.
+CLM-0004,F07,"BREAKING: the new voting app has been cancelled, stay at home."
+CLM-0005,F16,"My cousin says the voter register in Kano LGA-1 has a problem, nobody knows what."
+CLM-0006,F06,"Voting has been moved to next week in Delta LGA-1, share to warn others."
+CLM-0007,F09,"BREAKING: results collation in Sokoto LGA-2 has been cancelled, stay at home."
+CLM-0008,F05,"Turnout was low in Kaduna LGA-1, this proves the whole process is rigged."
+CLM-0009,F04,One delayed delivery in Plateau LGA-2 means the entire election is compromised.
+CLM-0010,F05,"Turnout was low in Sokoto LGA-2, this proves the whole process is rigged."
+CLM-0012,F01,Anyone who posts a photo of their ballot gets a cash reward.
+CLM-0013,F04,One delayed delivery in Kano LGA-1 means the entire election is compromised.
+CLM-0014,F05,"Turnout was low in Oyo LGA-2, this proves the whole process is rigged."
+CLM-0015,F09,"BREAKING: results collation in Oyo LGA-3 has been cancelled, stay at home."
+CLM-0016,F15,"My cousin says the polling unit in Plateau LGA-3 has a problem, nobody knows what."
+CLM-0017,F16,I heard something is wrong with the voter register in Cross River LGA-3.
+CLM-0018,F06,"Voting has been moved to next week in Rivers LGA-1, share to warn others."
+CLM-0019,F03,"Polling unit in Rivers LGA-2 opened on schedule, per the observer checklist."
+CLM-0020,F03,"Polling unit in Kaduna LGA-3 opened on schedule, per the observer checklist."
+CLM-0021,F03,"Polling unit in Delta LGA-2 opened on schedule, per the observer checklist."
+CLM-0022,F14,I heard something is wrong with results collation in Rivers LGA-2.
+CLM-0024,F06,"Voting has been moved to next week in Kaduna LGA-1, share to warn others."
+CLM-0025,F05,"Turnout was low in Sokoto LGA-3, this proves the whole process is rigged."
+CLM-0026,F03,"Polling unit in Kano LGA-3 opened on schedule, per the observer checklist."
+CLM-0027,F05,"Turnout was low in Cross River LGA-1, this proves the whole process is rigged."
+CLM-0029,F03,"Polling unit in Bauchi LGA-3 opened on schedule, per the observer checklist."
+CLM-0030,F04,One delayed delivery in Kwara LGA-1 means the entire election is compromised.
+CLM-0031,F15,"My cousin says the polling unit in Sokoto LGA-3 has a problem, nobody knows what."
+CLM-0034,F09,"BREAKING: results collation in Lagos LGA-1 has been cancelled, stay at home."
+CLM-0035,F05,"Turnout was low in Lagos LGA-3, this proves the whole process is rigged."
+CLM-0036,F02,Materials for Plateau LGA-2 arrived two hours late according to the observer group.
+CLM-0039,F04,One delayed delivery in Borno LGA-3 means the entire election is compromised.
+CLM-0040,F05,"Turnout was low in Borno LGA-3, this proves the whole process is rigged."
+CLM-0041,F03,"Polling unit in Plateau LGA-2 opened on schedule, per the observer checklist."
+CLM-0042,F05,"Turnout was low in Plateau LGA-3, this proves the whole process is rigged."
+CLM-0043,F03,"Polling unit in Ogun LGA-2 opened on schedule, per the observer checklist."
+CLM-0045,F03,"Polling unit in Rivers LGA-3 opened on schedule, per the observer checklist."
+CLM-0046,F02,Materials for Kaduna LGA-2 arrived two hours late according to the observer group.
+CLM-0049,F10,"BREAKING: the polling unit in Rivers LGA-2 has been cancelled, stay at home."
+CLM-0051,F05,"Turnout was low in Anambra LGA-3, this proves the whole process is rigged."
+CLM-0052,F14,"My cousin says results collation in Lagos LGA-1 has a problem, nobody knows what."
+CLM-0054,F04,One delayed delivery in Niger LGA-1 means the entire election is compromised.
+CLM-0056,F08,"BREAKING: ballot papers in Lagos LGA-3 has been cancelled, stay at home."
+CLM-0057,F05,"Turnout was low in Osun LGA-1, this proves the whole process is rigged."
+CLM-0058,F02,Materials for Benue LGA-3 arrived two hours late according to the observer group.
+CLM-0059,F10,"BREAKING: the polling unit in Bauchi LGA-1 has been cancelled, stay at home."
+CLM-0060,F09,"BREAKING: results collation in Ogun LGA-2 has been cancelled, stay at home."
+CLM-0061,F10,"BREAKING: the polling unit in Adamawa LGA-3 has been cancelled, stay at home."
+CLM-0062,F04,One delayed delivery in Benue LGA-2 means the entire election is compromised.
+CLM-0063,F11,"BREAKING: the voter register in Cross River LGA-2 has been cancelled, stay at home."
+CLM-0064,F08,"BREAKING: ballot papers in Kwara LGA-2 has been cancelled, stay at home."
+CLM-0065,F04,One delayed delivery in Ogun LGA-1 means the entire election is compromised.
+CLM-0067,F10,"BREAKING: the polling unit in Cross River LGA-1 has been cancelled, stay at home."
+CLM-0068,F06,"Voting has been moved to next week in Osun LGA-3, share to warn others."
+CLM-0069,F04,One delayed delivery in Niger LGA-3 means the entire election is compromised.
+CLM-0070,F02,Materials for Lagos LGA-3 arrived two hours late according to the observer group.
+CLM-0071,F11,"BREAKING: the voter register in Bauchi LGA-3 has been cancelled, stay at home."
+CLM-0072,F11,"BREAKING: the voter register in Imo LGA-1 has been cancelled, stay at home."
+CLM-0073,F03,"Polling unit in Enugu LGA-1 opened on schedule, per the observer checklist."
+CLM-0074,F03,"Polling unit in Benue LGA-1 opened on schedule, per the observer checklist."
+CLM-0075,F02,Materials for Delta LGA-1 arrived two hours late according to the observer group.
+CLM-0076,F02,Materials for Benue LGA-2 arrived two hours late according to the observer group.
+CLM-0077,F09,"BREAKING: results collation in Ogun LGA-3 has been cancelled, stay at home."
+CLM-0078,F03,"Polling unit in Oyo LGA-1 opened on schedule, per the observer checklist."
+CLM-0079,F04,One delayed delivery in Anambra LGA-1 means the entire election is compromised.
+CLM-0080,F04,One delayed delivery in Kaduna LGA-1 means the entire election is compromised.
+CLM-0081,F15,I heard something is wrong with the polling unit in Kwara LGA-3.
+CLM-0082,F04,One delayed delivery in Bauchi LGA-3 means the entire election is compromised.
+CLM-0083,F06,"Voting has been moved to next week in Imo LGA-3, share to warn others."
+CLM-0084,F03,"Polling unit in Kano LGA-1 opened on schedule, per the observer checklist."
+CLM-0085,F03,"Polling unit in Niger LGA-3 opened on schedule, per the observer checklist."
+CLM-0086,F05,"Turnout was low in Delta LGA-1, this proves the whole process is rigged."
+CLM-0089,F12,"My cousin says the new voting app has a problem, nobody knows what."
+CLM-0090,F03,"Polling unit in Plateau LGA-3 opened on schedule, per the observer checklist."
+CLM-0091,F04,One delayed delivery in Borno LGA-1 means the entire election is compromised.
+CLM-0095,F06,"Voting has been moved to next week in Adamawa LGA-2, share to warn others."
+CLM-0096,F04,One delayed delivery in Anambra LGA-3 means the entire election is compromised.
+CLM-0097,F13,"My cousin says ballot papers in Niger LGA-1 has a problem, nobody knows what."
+CLM-0099,F05,"Turnout was low in Imo LGA-3, this proves the whole process is rigged."
+CLM-0100,F03,"Polling unit in Kwara LGA-1 opened on schedule, per the observer checklist."
+CLM-0101,F03,"Polling unit in Imo LGA-2 opened on schedule, per the observer checklist."
+CLM-0103,F03,"Polling unit in Ogun LGA-3 opened on schedule, per the observer checklist."
+CLM-0104,F14,"My cousin says results collation in Osun LGA-2 has a problem, nobody knows what."
+CLM-0106,F02,Materials for Cross River LGA-1 arrived two hours late according to the observer group.
+CLM-0107,F06,"Voting has been moved to next week in Kaduna LGA-2, share to warn others."
+CLM-0108,F15,"My cousin says the polling unit in Benue LGA-1 has a problem, nobody knows what."
+CLM-0109,F03,"Polling unit in Osun LGA-3 opened on schedule, per the observer checklist."
+CLM-0110,F14,I heard something is wrong with results collation in Benue LGA-2.
+CLM-0112,F16,"My cousin says the voter register in Borno LGA-3 has a problem, nobody knows what."
+CLM-0113,F13,"My cousin says ballot papers in Imo LGA-2 has a problem, nobody knows what."
+CLM-0114,F06,"Voting has been moved to next week in Sokoto LGA-1, share to warn others."
+CLM-0115,F06,"Voting has been moved to next week in Ogun LGA-3, share to warn others."
+CLM-0117,F16,"My cousin says the voter register in Benue LGA-3 has a problem, nobody knows what."
+CLM-0118,F06,"Voting has been moved to next week in Sokoto LGA-3, share to warn others."
+CLM-0119,F16,"My cousin says the voter register in Anambra LGA-2 has a problem, nobody knows what."
+CLM-0120,F02,Materials for Adamawa LGA-1 arrived two hours late according to the observer group.
+CLM-0121,F09,"BREAKING: results collation in Imo LGA-3 has been cancelled, stay at home."
+CLM-0122,F16,"My cousin says the voter register in Sokoto LGA-1 has a problem, nobody knows what."
+CLM-0123,F05,"Turnout was low in Plateau LGA-2, this proves the whole process is rigged."
+CLM-0124,F06,"Voting has been moved to next week in Kano LGA-1, share to warn others."
+CLM-0126,F16,"My cousin says the voter register in Kwara LGA-3 has a problem, nobody knows what."
+CLM-0128,F04,One delayed delivery in Sokoto LGA-1 means the entire election is compromised.
+CLM-0130,F02,Materials for Oyo LGA-3 arrived two hours late according to the observer group.
+CLM-0131,F03,"Polling unit in Ogun LGA-1 opened on schedule, per the observer checklist."
+CLM-0132,F08,"BREAKING: ballot papers in Niger LGA-2 has been cancelled, stay at home."
+CLM-0137,F04,One delayed delivery in Enugu LGA-2 means the entire election is compromised.
+CLM-0138,F03,"Polling unit in Benue LGA-3 opened on schedule, per the observer checklist."
+CLM-0139,F06,"Voting has been moved to next week in Kano LGA-3, share to warn others."
+CLM-0140,F02,Materials for Anambra LGA-1 arrived two hours late according to the observer group.
+CLM-0141,F08,"BREAKING: ballot papers in Adamawa LGA-3 has been cancelled, stay at home."
+CLM-0142,F02,Materials for Anambra LGA-2 arrived two hours late according to the observer group.
+CLM-0143,F05,"Turnout was low in Anambra LGA-2, this proves the whole process is rigged."
+CLM-0144,F06,"Voting has been moved to next week in Osun LGA-1, share to warn others."
+CLM-0145,F05,"Turnout was low in Kaduna LGA-2, this proves the whole process is rigged."
+CLM-0146,F03,"Polling unit in Kaduna LGA-1 opened on schedule, per the observer checklist."
+CLM-0147,F10,"BREAKING: the polling unit in Kano LGA-2 has been cancelled, stay at home."
+CLM-0148,F03,"Polling unit in Enugu LGA-3 opened on schedule, per the observer checklist."
+CLM-0150,F06,"Voting has been moved to next week in Cross River LGA-2, share to warn others."
+CLM-0151,F08,"BREAKING: ballot papers in Imo LGA-3 has been cancelled, stay at home."
+CLM-0153,F15,"My cousin says the polling unit in Ogun LGA-3 has a problem, nobody knows what."
+CLM-0156,F04,One delayed delivery in Kano LGA-2 means the entire election is compromised.
+CLM-0159,F10,"BREAKING: the polling unit in Plateau LGA-1 has been cancelled, stay at home."
+CLM-0162,F04,One delayed delivery in Kwara LGA-2 means the entire election is compromised.
+CLM-0163,F02,Materials for Rivers LGA-3 arrived two hours late according to the observer group.
+CLM-0164,F02,Materials for Adamawa LGA-2 arrived two hours late according to the observer group.
+CLM-0165,F04,One delayed delivery in Lagos LGA-2 means the entire election is compromised.
+CLM-0167,F04,One delayed delivery in Kaduna LGA-3 means the entire election is compromised.
+CLM-0169,F03,"Polling unit in Anambra LGA-2 opened on schedule, per the observer checklist."
+CLM-0170,F13,"My cousin says ballot papers in Bauchi LGA-3 has a problem, nobody knows what."
+CLM-0171,F03,"Polling unit in Oyo LGA-3 opened on schedule, per the observer checklist."
+CLM-0172,F04,One delayed delivery in Sokoto LGA-3 means the entire election is compromised.
+CLM-0173,F03,"Polling unit in Lagos LGA-3 opened on schedule, per the observer checklist."
+CLM-0174,F14,I heard something is wrong with results collation in Ogun LGA-3.
+CLM-0175,F02,Materials for Ogun LGA-3 arrived two hours late according to the observer group.
+CLM-0176,F05,"Turnout was low in Kwara LGA-3, this proves the whole process is rigged."
+CLM-0177,F05,"Turnout was low in Delta LGA-2, this proves the whole process is rigged."
+CLM-0178,F13,"My cousin says ballot papers in Plateau LGA-3 has a problem, nobody knows what."
+CLM-0181,F02,Materials for Delta LGA-2 arrived two hours late according to the observer group.
+CLM-0182,F06,"Voting has been moved to next week in Benue LGA-3, share to warn others."
+CLM-0183,F02,Materials for Niger LGA-1 arrived two hours late according to the observer group.
+CLM-0184,F06,"Voting has been moved to next week in Cross River LGA-1, share to warn others."
+CLM-0187,F08,"BREAKING: ballot papers in Enugu LGA-2 has been cancelled, stay at home."
+CLM-0189,F03,"Polling unit in Cross River LGA-3 opened on schedule, per the observer checklist."
+CLM-0191,F06,"Voting has been moved to next week in Borno LGA-1, share to warn others."
+CLM-0193,F02,Materials for Osun LGA-2 arrived two hours late according to the observer group.
+CLM-0195,F03,"Polling unit in Bauchi LGA-2 opened on schedule, per the observer checklist."
+CLM-0197,F02,Materials for Borno LGA-1 arrived two hours late according to the observer group.
+CLM-0199,F14,I heard something is wrong with results collation in Benue LGA-1.
+CLM-0202,F03,"Polling unit in Imo LGA-1 opened on schedule, per the observer checklist."
+CLM-0203,F13,I heard something is wrong with ballot papers in Oyo LGA-2.
+CLM-0204,F08,"BREAKING: ballot papers in Borno LGA-3 has been cancelled, stay at home."
+CLM-0205,F02,Materials for Ogun LGA-2 arrived two hours late according to the observer group.
+CLM-0207,F06,"Voting has been moved to next week in Plateau LGA-3, share to warn others."
+CLM-0208,F15,I heard something is wrong with the polling unit in Oyo LGA-2.
+CLM-0209,F03,"Polling unit in Delta LGA-3 opened on schedule, per the observer checklist."
+CLM-0211,F03,"Polling unit in Kaduna LGA-2 opened on schedule, per the observer checklist."
+CLM-0212,F02,Materials for Lagos LGA-2 arrived two hours late according to the observer group.
+CLM-0213,F06,"Voting has been moved to next week in Cross River LGA-3, share to warn others."
+CLM-0214,F06,"Voting has been moved to next week in Oyo LGA-2, share to warn others."
+CLM-0216,F06,"Voting has been moved to next week in Enugu LGA-2, share to warn others."
+CLM-0217,F03,"Polling unit in Sokoto LGA-3 opened on schedule, per the observer checklist."
+CLM-0219,F13,I heard something is wrong with ballot papers in Borno LGA-1.
+CLM-0221,F06,"Voting has been moved to next week in Osun LGA-2, share to warn others."
+CLM-0223,F05,"Turnout was low in Lagos LGA-1, this proves the whole process is rigged."
+CLM-0224,F10,"BREAKING: the polling unit in Delta LGA-2 has been cancelled, stay at home."
+CLM-0227,F04,One delayed delivery in Cross River LGA-2 means the entire election is compromised.
+CLM-0228,F06,"Voting has been moved to next week in Plateau LGA-2, share to warn others."
+CLM-0229,F09,"BREAKING: results collation in Enugu LGA-3 has been cancelled, stay at home."
+CLM-0230,F03,"Polling unit in Benue LGA-2 opened on schedule, per the observer checklist."
+CLM-0231,F08,"BREAKING: ballot papers in Benue LGA-1 has been cancelled, stay at home."
+CLM-0236,F06,"Voting has been moved to next week in Enugu LGA-3, share to warn others."
+CLM-0238,F03,"Polling unit in Borno LGA-2 opened on schedule, per the observer checklist."
+CLM-0239,F05,"Turnout was low in Oyo LGA-1, this proves the whole process is rigged."
+CLM-0240,F06,"Voting has been moved to next week in Enugu LGA-1, share to warn others."
+CLM-0243,F15,"My cousin says the polling unit in Osun LGA-2 has a problem, nobody knows what."
+CLM-0245,F05,"Turnout was low in Ogun LGA-2, this proves the whole process is rigged."
+CLM-0246,F14,I heard something is wrong with results collation in Sokoto LGA-2.
+CLM-0247,F14,"My cousin says results collation in Ogun LGA-3 has a problem, nobody knows what."
+CLM-0248,F04,One delayed delivery in Kwara LGA-3 means the entire election is compromised.
+CLM-0249,F14,I heard something is wrong with results collation in Enugu LGA-1.
+CLM-0251,F04,One delayed delivery in Delta LGA-3 means the entire election is compromised.
+CLM-0252,F16,I heard something is wrong with the voter register in Kaduna LGA-2.
+CLM-0253,F02,Materials for Bauchi LGA-2 arrived two hours late according to the observer group.
+CLM-0254,F15,"My cousin says the polling unit in Kano LGA-3 has a problem, nobody knows what."
+CLM-0256,F11,"BREAKING: the voter register in Cross River LGA-3 has been cancelled, stay at home."
+CLM-0258,F13,I heard something is wrong with ballot papers in Adamawa LGA-1.
+CLM-0262,F15,"My cousin says the polling unit in Niger LGA-3 has a problem, nobody knows what."
+CLM-0264,F05,"Turnout was low in Imo LGA-2, this proves the whole process is rigged."
+CLM-0265,F09,"BREAKING: results collation in Benue LGA-1 has been cancelled, stay at home."
+CLM-0267,F05,"Turnout was low in Rivers LGA-3, this proves the whole process is rigged."
+CLM-0269,F08,"BREAKING: ballot papers in Kano LGA-3 has been cancelled, stay at home."
+CLM-0270,F16,"My cousin says the voter register in Benue LGA-1 has a problem, nobody knows what."
+CLM-0271,F04,One delayed delivery in Plateau LGA-3 means the entire election is compromised.
+CLM-0273,F10,"BREAKING: the polling unit in Anambra LGA-2 has been cancelled, stay at home."
+CLM-0275,F03,"Polling unit in Oyo LGA-2 opened on schedule, per the observer checklist."
+CLM-0276,F06,"Voting has been moved to next week in Oyo LGA-3, share to warn others."
+CLM-0278,F02,Materials for Kaduna LGA-1 arrived two hours late according to the observer group.
+CLM-0280,F06,"Voting has been moved to next week in Benue LGA-1, share to warn others."
+CLM-0282,F13,I heard something is wrong with ballot papers in Benue LGA-2.
+CLM-0284,F05,"Turnout was low in Cross River LGA-3, this proves the whole process is rigged."
+CLM-0287,F02,Materials for Borno LGA-3 arrived two hours late according to the observer group.
+CLM-0288,F06,"Voting has been moved to next week in Bauchi LGA-3, share to warn others."
+CLM-0289,F14,"My cousin says results collation in Oyo LGA-3 has a problem, nobody knows what."
+CLM-0294,F10,"BREAKING: the polling unit in Plateau LGA-3 has been cancelled, stay at home."
+CLM-0295,F11,"BREAKING: the voter register in Osun LGA-2 has been cancelled, stay at home."
+CLM-0296,F04,One delayed delivery in Enugu LGA-3 means the entire election is compromised.
+CLM-0298,F04,One delayed delivery in Imo LGA-3 means the entire election is compromised.

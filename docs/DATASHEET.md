@@ -74,8 +74,29 @@ stamped TEST SAMPLE, used only for evaluation, never shared or committed.
 near-copies of archive items (hash distance ≤ 4) removed. Same rights and handling as the archive.
 
 **Organisers' synthetic starter pack** (`data/synthetic/` in the organisers' repository, CC BY 4.0, fully
-fictional). Planned use: `misinformation_claims_synthetic.jsonl` (300 claims with a language field) for caption
-and claim matching reported per language; `results_synthetic.csv` and `polling_units_synthetic.csv` (900
-fictional `SIM-#####` units, parties A–E) as the mock reference service for EC8A testing.
-`anomaly_labels_HELD_OUT.csv` is used for evaluation only. Synthetic results are never presented as real
-electoral evidence.
+fictional). `misinformation_claims_synthetic.jsonl` (commit `899344b`, 29 Sep 2026) is the set of known
+claims for claim matching: its 207 distinct texts are in `eri/claims/known_claims.csv` with `claim_id`,
+`family_id` and `text` only. The organisers' `label` column (true/false/misleading/unverifiable) was dropped
+at import and is not used anywhere, not even in evaluation. Its `language` field was dropped too: all 300 texts
+are English, including the 105 marked `pcm`. The texts come from 21 sentence templates with a state and LGA
+label swapped in; the team grouped them into 16 claim families (`eval/claims/claim_families.csv`). The EC8A
+files (`results_synthetic.csv`, `polling_units_synthetic.csv`, `anomaly_labels_HELD_OUT.csv`) are not used:
+EC8A was dropped for the submission. Attribution: AI4Elections Hackathon 2026 organisers (Rise Networks),
+CC BY 4.0.
+
+**Claim evaluation set** (`eval/claims/`, committed, CC BY 4.0, fully fictional).
+- *Why:* the organisers' claims have no Pidgin text and no ground truth for which texts are the same claim, so
+  per-language precision and recall cannot be measured on them alone.
+- *What:* `variants.csv`, 144 rewordings of the 16 families (`family_id, language, kind, text, review`): 3 English
+  paraphrases, 2 typo versions, 2 Nigerian Pidgin, 1 mixed English–Pidgin and 1 place-swapped copy per family.
+  `unseen.csv`: 30 election-related claims that match no family (20 English, 10 Pidgin). Places are the
+  organisers' invented `<State> LGA-n` labels; place swaps use states that are not in the known claims.
+- *How:* English paraphrases, Pidgin, mixed rewordings and unseen claims were drafted by the team with Claude
+  (AI assistant). Typos are made by `eval/claims/make_typos.py` (seed 0): WhatsApp shorthand ("pls", "d",
+  "dem", "u") then swapped letters or dropped vowels.
+- *Review:* every Pidgin and mixed row carries `review = draft, needs native-speaker review` until a native
+  speaker corrects it and marks it `reviewed`. Reviewed by: Ogundokun EL Mustapha Abimbola (Team Ẹ̀rí) on 4 Dec 2026; all 58 Pidgin and mixed rows marked
+  `reviewed`, 4 texts corrected. One reviewer, from the team.
+- *Personal data:* none. No real people, parties, polling units or events.
+- *Split:* families and unseen claims are split 50/50 with seed 0 (`eval/run_claims_eval.py`); thresholds come
+  from the tuning half only.

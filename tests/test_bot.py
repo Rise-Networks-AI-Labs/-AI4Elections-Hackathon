@@ -192,3 +192,80 @@ def test_refused_polling_is_explained_without_the_token(status, hint, caplog):
     finally:
         b.time.sleep = sleep
     assert f"HTTP {status}" in caplog.text and hint in caplog.text and "SECRET" not in caplog.text
+
+
+# ---------- text and captions: claim matching (build plan B1) ----------
+def test_text_message_runs_claim_matching(api):
+    fake = FakeTelegram()
+    cfg, tg, eri = _setup(api, fake)
+    text = "Voting has been moved to next week in Kano LGA-3, share to warn others."
+    assert handle(_msg(text=text), cfg, tg, eri) == "claim report strong"
+    reply = fake.sent[-1]["text"]
+    assert reply.startswith("Closely resembles a known claim (F06)")
+    assert "Top 5 known claims (best first):" in reply and "wording similarity" in reply
+    assert "Known claims searched: 207" in reply and reply.rstrip().endswith(NOTE)
+    assert not has_verdict_word(reply)
+    rows = api.db.execute("SELECT reviewer, report FROM reports").fetchall()
+    assert [r[0] for r in rows] == ["mustapha"] and json.loads(rows[0][1])["kind"] == "claim"
+    assert not api.db.execute("SELECT * FROM audit_log").fetchall()       # the bot never decides
+
+
+def test_unrelated_text_says_no_close_match(api):
+    fake = FakeTelegram()
+    cfg, tg, eri = _setup(api, fake)
+    assert handle(_msg(text="The weather in Ibadan is sunny today."), cfg, tg, eri) == "claim report not_found"
+    assert fake.sent[-1]["text"].startswith("No close match among 207 known claims.")
+
+
+def test_unknown_command_gets_help_not_a_search(api):
+    fake = FakeTelegram()
+    cfg, tg, eri = _setup(api, fake)
+    assert handle(_msg(text="/whatever"), cfg, tg, eri) == "help"
+    assert not api.db.execute("SELECT * FROM reports").fetchall()
+
+
+def test_unregistered_user_text_is_not_searched(api):
+    fake = FakeTelegram()
+    cfg, tg, eri = _setup(api, fake)
+    assert handle(_msg(uid=OTHER, text="Voting has been moved"), cfg, tg, eri) == "refused: not registered"
+    assert not api.db.execute("SELECT * FROM reports").fetchall()
+
+
+def test_photo_with_caption_runs_both_searches(api):
+    fake = FakeTelegram(_jpg(scene(1)))
+    cfg, tg, eri = _setup(api, fake)
+    caption = "Anyone who posts a photo of their ballot gets a cash reward."
+    assert handle(_msg(caption=caption, **PHOTO), cfg, tg, eri) == "report strong + caption"
+    reply = fake.sent[-1]["text"]
+    assert reply.startswith("IMAGE\nSeen before: Synthetic Outlet")
+    assert "\n\nCAPTION\nClosely resembles a known claim (F01)" in reply
+    assert reply.count(NOTE) == 1 and reply.rstrip().endswith(NOTE)
+    assert not has_verdict_word(reply)
+    assert len(api.db.execute("SELECT * FROM reports").fetchall()) == 2
+
+
+def test_caption_failure_still_sends_the_image_report(api, monkeypatch):
+    fake = FakeTelegram(_jpg(scene(1)))
+    cfg, tg, eri = _setup(api, fake)
+
+    def boom(*a, **k):
+        raise httpx.ConnectError("down")
+    monkeypatch.setattr(eri, "match_claim", boom)
+    handle(_msg(caption="some caption", **PHOTO), cfg, tg, eri)
+    reply = fake.sent[-1]["text"]
+    assert reply.startswith("IMAGE\nSeen before") and "caption search failed" in reply
+    assert reply.rstrip().endswith(NOTE)
+
+
+def test_long_combined_reply_is_split_and_keeps_the_note(api, monkeypatch):
+    import eri.bot.bot as b
+    fake = FakeTelegram(_jpg(scene(1)))
+    cfg, tg, eri = _setup(api, fake)
+    msg = _msg(caption="Anyone who posts a photo of their ballot gets a cash reward.", **PHOTO)
+    handle(msg, cfg, tg, eri)
+    combined = fake.sent[-1]["text"]
+    monkeypatch.setattr(b, "TG_MAX_CHARS", len(combined) - 1)      # one character too long for one message
+    handle(msg, cfg, tg, eri)
+    image, caption = fake.sent[-2]["text"], fake.sent[-1]["text"]
+    assert image.startswith("IMAGE") and caption.startswith("CAPTION")
+    assert image.rstrip().endswith(NOTE) and caption.rstrip().endswith(NOTE)
