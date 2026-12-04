@@ -28,7 +28,7 @@
 |---|---|---|---|---|---|
 | False positive: genuine footage labelled as old | Witnesses, communities, honest reporters | Medium | High | Side-by-side evidence, a `possible` band, human confirmation, no verdict wording | Medium; depends on reviewer care |
 | False negative: missed match read as proof of newness | Public, fact-checkers | Medium | Medium | "Not found in archive of N items" wording; reviewer guidance | Medium |
-| Bias against a language or group | Speakers of Nigerian languages; regions with few fact-checks | Medium | Medium | Report results per language and per election; abstain when unsure; claim no coverage that is not measured | Medium |
+| Bias against a language or group | Speakers of Nigerian languages; regions with few fact-checks | Medium | Medium | Claim matching reported per language (English, Pidgin, mixed) with intervals; `not_found` when unsure; Hausa, Yoruba and Igbo not claimed; image results per election | Medium |
 | Privacy breach or re-identification | People shown in election photos | Low | High | No face recognition; uploads deleted after 24 hours; archive keeps fingerprints and links | Low |
 | Misuse by bad actors: discrediting real incidents, attacking opponents | Public, institutions | Medium | High | Access limited to verified fact-checkers; nonpartisan design; audit log; rate limits (**planned, not built**) | Medium |
 | Adversarial manipulation: edits made to defeat matching (collage, heavy crop, overlays, AI regeneration) | Public | Medium | Medium | Mirror search, crop-robust local features, `possible` band; listed openly as a limitation | Medium |
@@ -43,6 +43,8 @@
 
 - **Personal data collected:** none from users. Bot and web users are not profiled; no phone numbers stored.
   Uploaded media may show people; it is deleted after 24 hours unless a reviewer saves it (`eri/retention.py`).
+  Text sent for claim matching is kept the same way (`uploads/<id>.txt`, deleted after 24 hours); the stored
+  report keeps only the matched known claims and their signals, not the text.
 - **Archive:** published fact-check images may show faces of private people. No identification is done. The
   product uses fingerprints, links and metadata. Original images stay on team machines and are never committed
   or published. The archive also keeps a small thumbnail per item (longest side 320 px, JPEG) for the
@@ -56,8 +58,16 @@
 
 ## 4. Known limitations
 
-- Only images work in this version. Video, caption and claim matching and the EC8A comparator are `[fill in:
-  state exactly what works at submission]`.
+- Images and text work in this version. Video and the EC8A comparator are `[fill in: state exactly what works
+  at submission]`.
+- Claim matching knows only the organisers' 207 synthetic claims (16 families). It says which known claim a
+  text resembles; it says nothing about whether either is accurate. A claim outside the set is "not found",
+  which does not make it new.
+- Claim matching was tested only on synthetic text drafted with AI assistance; real captions and forwarded
+  messages were not tested. Nigerian Pidgin is covered by a model not trained on it; English–Pidgin mixing is
+  tested on 8 queries. Hausa, Yoruba and Igbo are not tested and not supported.
+- Similar claims about different places match each other: a reviewer must check the place in the matched
+  text.
 - The archive covers only what fact-checkers already published: 4 outlets, mostly English, mostly recent state
   elections. TheCable Fact Check could not be collected.
 - Heavy edits, collages, large overlays and AI-regenerated images were not tested and can defeat matching.

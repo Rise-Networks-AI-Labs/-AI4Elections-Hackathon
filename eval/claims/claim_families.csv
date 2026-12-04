@@ -1,0 +1,17 @@
+family_id,canonical_text,known_texts
+F01,Anyone who posts a photo of their ballot gets a cash reward.,1
+F02,Materials for {PLACE} arrived two hours late according to the observer group.,25
+F03,"Polling unit in {PLACE} opened on schedule, per the observer checklist.",34
+F04,One delayed delivery in {PLACE} means the entire election is compromised.,26
+F05,"Turnout was low in {PLACE}, this proves the whole process is rigged.",23
+F06,"Voting has been moved to next week in {PLACE}, share to warn others.",28
+F07,"BREAKING: the new voting app has been cancelled, stay at home.",1
+F08,"BREAKING: ballot papers in {PLACE} has been cancelled, stay at home.",9
+F09,"BREAKING: results collation in {PLACE} has been cancelled, stay at home.",8
+F10,"BREAKING: the polling unit in {PLACE} has been cancelled, stay at home.",9
+F11,"BREAKING: the voter register in {PLACE} has been cancelled, stay at home.",5
+F12,"Something is wrong with the new voting app (""I heard..."" / ""My cousin says..."").",2
+F13,"Something is wrong with ballot papers in {PLACE} (""I heard..."" / ""My cousin says..."").",8
+F14,"Something is wrong with results collation in {PLACE} (""I heard..."" / ""My cousin says..."").",10
+F15,"Something is wrong with the polling unit in {PLACE} (""I heard..."" / ""My cousin says..."").",9
+F16,"Something is wrong with the voter register in {PLACE} (""I heard..."" / ""My cousin says..."").",9

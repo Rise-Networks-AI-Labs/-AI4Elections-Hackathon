@@ -58,16 +58,18 @@ Tick items here as they land, in the same pull request as the work.
       in `EVALUATION_REPORT.md` section 8
 - [x] Confirmed items added to the archive (learn loop), logged as `archive_add`
 - [ ] Web review screen
-- [ ] Caption and claim matching, per language
+- [x] Caption and claim matching, per language (`feat/claim-matching`: API `POST /claims/match`, bot text
+      messages and photo captions; Pidgin test texts reviewed 4 Dec 2026; recall@1 94% (87–98%) vs 83%
+      wording-only baseline, see `EVALUATION_REPORT.md`)
 - [ ] Video keyframe matching
 - [ ] EC8A on synthetic sheets (stretch)
 
 ## Track 1 success criteria
 
-- [ ] Precision and recall per language (en, pcm, then others)
-- [ ] Calibration and abstention rate
+- [x] Precision and recall per language: en, pcm and mixed en–pcm, claim matching (others not tested)
+- [ ] Calibration and abstention rate (abstention measured for claim matching; calibration not measured)
 - [ ] Time-to-triage saved for a reviewer (simulated is acceptable)
-- [ ] Robustness to paraphrase, typos and code-switching (captions) and to re-share edits (images)
+- [x] Robustness to paraphrase, typos and code-switching (captions, synthetic) and to re-share edits (images)
 
 ## Known mismatches between docs and code (fix or reword before submission)
 

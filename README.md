@@ -2,7 +2,9 @@
 
 Ẹ̀rí ("evidence" in Yoruba) helps Nigerian fact-checkers find where a viral election image came from.
 You give it an image, and it searches an archive of media from published fact-checks. It reports what
-it found: the closest candidates, their source and date, and each matching signal separately.
+it found: the closest candidates, their source and date, and each matching signal separately. You can also
+give it a text (a caption, a forwarded message, a claim, in English or Nigerian Pidgin) and it shows which
+known claims the text most resembles.
 
 **This tool reports evidence. A person decides.** It never says an item is true, false, fake or genuine.
 "Not found" means "not found in archive of N items". It does not mean the item is new or authentic.
@@ -30,10 +32,17 @@ These follow the organisers' templates in
 
 ## Status
 
-Prototype. Image matching, the evaluation tools, the 24-hour upload deletion job, a review API, the
-archive collector and a Telegram bot for photos (private chats, allow-listed reviewers, English replies)
-are in the repository. Video, caption and claim matching, the EC8A comparator and the web review screen
-are not built yet.
+Prototype. Image matching, caption and claim matching, the evaluation tools, the 24-hour upload deletion
+job, a review API, the archive collector and a Telegram bot (photos and text; private chats, allow-listed
+reviewers, English replies) are in the repository. Video and the web review screen are not built yet. The
+EC8A comparator was dropped for the submission.
+
+Claim matching searches the organisers' 207 synthetic claims (16 claim families). On 72 synthetic test
+rewordings of 8 held-out families, the right claim was the top match (as `strong` or `possible`) in 94%
+(95% CI 87–98%): English 96% (86–99%, n = 48), Nigerian Pidgin 88% (64–96%, n = 16), mixed English–Pidgin
+100% (68–100%, n = 8). Wording similarity alone reached 83% (73–90%). No test query got a wrong `strong`.
+Of 15 unseen claims, 14 were `not_found`; one Pidgin claim got `possible`. The test texts are synthetic and
+small, so each figure could be well off; see `docs/EVALUATION_REPORT.md`.
 
 First measurement on the real archive (736 images from 636 articles, 4 outlets, since 2023-01-01):
 a seeded sample of 30 images, each put through the 8 test degradations (240 queries). The right
@@ -53,6 +62,7 @@ same photo reused in a later fact-check, so they are correct matches and were re
 python3.14 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
 cp .env.example .env        # then set real reviewer keys; never commit .env
+python -m eri.claims download   # once: the claim-matching embedding model, about 470 MB, into data/models
 pytest -q
 ruff check .
 ```
@@ -115,8 +125,20 @@ python -m eval.run_eval --archive data/archive --images data/images \
     --negatives data/negatives_src/images --sample 30
 uvicorn eri.api.main:app --reload       # needs ERI_REVIEWER_KEYS in .env; docs at /docs
 python -m eri.bot                       # Telegram bot; needs the API running (see below)
-python -m eri.retention                 # deletes uploads older than 24 h; schedule hourly
+python -m eri.retention                 # deletes uploads (images and texts) older than 24 h; schedule hourly
+python -m eri.claims query "Dem don move voting go next week"   # claim matching from the command line
+python -m eval.run_claims_eval --tune   # choose claim-matching weight and thresholds on the tuning families
+python -m eval.run_claims_eval          # claim matching per language, test families only
 ```
+
+**Caption and claim matching.** `POST /claims/match` with `{"text": "..."}` (and the reviewer's
+`X-API-Key`) returns a report: the label (`strong`, `possible` or `not_found`), the top 5 known claim
+families with the closest known text, and two signals for each, shown separately: meaning similarity
+(a multilingual sentence-embedding model, run locally) and wording similarity (character 3–5-gram
+TF-IDF). "Not found" reads "No close match among N known claims", which says nothing about whether the
+claim is new or accurate. The known claims are the organisers' synthetic set; their true/false labels are
+never loaded or shown. Without the downloaded model, matching runs on wording only and the report says
+so. The text is kept for 24 hours like an image upload; the stored report does not repeat it.
 
 The eval prints recall@1 and recall@5 per degradation with a Wilson 95% confidence interval, next to a
 pHash/dHash-only baseline run on the same queries, and writes everything to `data/eval_results.json`.
@@ -137,7 +159,9 @@ thumbnail, so a review screen can show both pictures side by side. A reviewer th
 
 A registered fact-checker sends a photo to the bot in a private chat and gets the report back: the
 summary, up to 5 candidates with outlet, date, link and each signal, the archive size and date, and
-the note "This tool reports evidence. A person decides." The bot never confirms or rejects anything.
+the note "This tool reports evidence. A person decides." A text message gets a claim report (the known
+claims it most resembles, each with meaning and wording similarity). A photo with a caption gets both, in
+an IMAGE and a CAPTION section. The bot never confirms or rejects anything.
 
 1. In Telegram, message @BotFather, send `/newbot`, and copy the token into `.env` as `TELEGRAM_BOT_TOKEN`.
 2. Start the API: `uvicorn eri.api.main:app`.
@@ -146,13 +170,14 @@ the note "This tool reports evidence. A person decides." The bot never confirms 
    `ERI_BOT_USERS=<id>:<reviewer name>` (the name must also be in `ERI_REVIEWER_KEYS`), then restart the bot.
 
 The bot answers only users in `ERI_BOT_USERS`, and only in private chats; group messages are ignored.
-It stores nothing about users, and the token is redacted from its logs. Photos only for now.
+It stores nothing about users, and the token is redacted from its logs. Photos and text only for now.
 
 ## Accessibility and languages
 
-Image matching has no language. Fact-checkers can use Ẹ̀rí from a Telegram chat (plain-text replies, no web page to load); replies are in English. Planned for
-submission: bot replies in Nigerian Pidgin, caption and claim matching reported per language, and a review screen
-that works on a slow connection.
+Image matching has no language. Fact-checkers can use Ẹ̀rí from a Telegram chat (plain-text replies, no web page to load); replies are in English. Caption and claim
+matching accepts English, Nigerian Pidgin and mixed English–Pidgin text and is measured per language on
+synthetic text; Hausa, Yoruba and Igbo are not tested. Planned for submission: bot replies in Nigerian Pidgin
+and a review screen that works on a slow connection.
 `[fill in: what is built and measured at submission, and WCAG status]`
 
 ## Team and contributions
@@ -165,9 +190,13 @@ that works on a slow connection.
 ## Licence and acknowledgements
 
 Code: MIT, see [LICENSE](LICENSE). Documentation: CC BY 4.0. Archive images belong to their publishers and are
-never redistributed. The organisers' synthetic data is CC BY 4.0.
+never redistributed. The organisers' synthetic data is CC BY 4.0 (AI4Elections Hackathon 2026, Rise Networks);
+its claims are in `eri/claims/known_claims.csv` without their labels. The claim-matching embedding model,
+`sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2`, is Apache-2.0 and is downloaded, not
+redistributed.
 
 AI assistance: parts of the code, research and documentation were produced with the help of Claude, an AI
 assistant made by Anthropic, under the team's direction. The team reviewed and tested all of it and takes
-responsibility for the submitted work.
+responsibility for the submitted work. The claim evaluation texts in `eval/claims/` (including the Nigerian
+Pidgin drafts) were drafted with Claude and are corrected by a native speaker before any result is reported.
 

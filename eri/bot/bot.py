@@ -1,13 +1,15 @@
 """Telegram bot: a thin front end to the Ẹ̀rí API (AGENTS.md roadmap item 2).
 
 A registered fact-checker sends a photo in a private chat. The bot downloads it, posts it to
-POST /submit with that reviewer's API key, and replies with the report summary.
+POST /submit with that reviewer's API key, and replies with the report summary. A text message (a caption,
+a forwarded message, a typed claim) goes to POST /claims/match and the reply lists the known claims it most
+resembles. A photo with a caption runs both and the reply has an image section and a caption section.
 
 Rules this module keeps:
 - Only Telegram users listed in ERI_BOT_USERS get an answer, and only in private chats. Group and
   channel messages are ignored, so the bot never monitors a group (rule 7).
-- Nothing about the sender is stored: no names, usernames or phone numbers. The image is held in
-  memory and sent to the API, which deletes uploads after 24 hours (rule 8).
+- Nothing about the sender is stored: no names, usernames or phone numbers. The image or text is held in
+  memory and sent to the API, which deletes uploads (images and texts) after 24 hours (rule 8).
 - Replies follow the wording rules (1-3): labels only, each signal on its own, archive size and
   date, the top 5 candidates, and the standing note. No verdicts.
 - The bot never confirms, rejects or adds anything. Decisions stay with the reviewer (rule 4).
@@ -25,13 +27,17 @@ log = logging.getLogger("eri.bot")
 NOTE = "This tool reports evidence. A person decides."
 MAX_BYTES = 15 * 1024 * 1024          # same limit as the API
 POLL_TIMEOUT = 50                     # seconds, Telegram long polling
+TG_MAX_CHARS = 4096                   # Telegram message limit
 HELP = ("Send me a photo (as a photo or as an image file) and I will search the Ẹ̀rí archive of "
         "published Nigerian election fact-checks for where it appeared before.\n\n"
+        "Send me text (a caption, a forwarded message or a claim, in English or Pidgin) and I will show "
+        "which known claims it most resembles. A photo with a caption gets both searches.\n\n"
         "I report what I found: the closest candidates, their source and date, and each matching signal. "
         f"I never say whether an item is true or false.\n\n{NOTE}")
 NOT_REGISTERED = ("This bot is only for registered fact-checkers. To be added, send the Ẹ̀rí team this "
                   "number: {uid}")
-IMAGES_ONLY = "Only photos are supported in this version. Video and result sheets are not built yet."
+IMAGES_ONLY = ("Only photos and text are supported in this version. Video and result sheets are not "
+               "built yet.")
 FAILED = "Sorry, the search failed. Please try again in a minute. Nothing was saved about you."
 
 
@@ -102,6 +108,38 @@ def format_report(rep: dict) -> str:
     return "\n".join(lines)
 
 
+def _sim(x: float | None) -> str:
+    return "n/a" if x is None else f"{x:.2f}"
+
+
+def _claim_signals(c: dict) -> str:
+    return f"meaning similarity {_sim(c.get('meaning_similarity'))}, wording similarity {_sim(c['wording_similarity'])}"
+
+
+def format_claim_report(rep: dict, note: bool = True) -> str:
+    """Plain text for a claim report: summary, top 5 known claims with separate signals, the size and
+    date of the known-claims set, and the note. Never the organisers' true/false labels (not loaded)."""
+    lines = [rep["summary"], ""]
+    top = rep.get("candidates", [])[:5]
+    if top:
+        lines.append(f"Top {len(top)} known claims (best first):")
+        for i, c in enumerate(top, 1):
+            if c["label"] == "not_found":
+                lines.append(f"{i}. not_found: {c['family_id']} ({_claim_signals(c)})")
+                continue
+            lines.append(f"{i}. {c['label']}: {c['family_id']} \"{c['text']}\"")
+            lines.append(f"   {_claim_signals(c)}")
+        lines.append("")
+    lines.append(f"Known claims searched: {rep['known_claims']} ({rep.get('known_claims_source', 'known claims')}, "
+                 f"last updated {rep.get('known_claims_updated_at') or 'unknown'}).")
+    lines.append(f"Method: {rep.get('method', 'unknown')}.")
+    if rep.get("id"):
+        lines.append(f"Report id: {rep['id']} (status: {rep.get('status', 'unconfirmed')})")
+    if note:
+        lines.append(rep.get("note") or NOTE)
+    return "\n".join(lines)
+
+
 # ---------- Telegram and Ẹ̀rí API clients ----------
 class _RedactToken(logging.Filter):
     """httpx logs every request URL, and Telegram URLs contain the bot token. Redact it."""
@@ -159,7 +197,7 @@ class Telegram:
         return self._call("getUpdates", **params)
 
     def send(self, chat_id: int, text: str, reply_to: int | None = None) -> None:
-        params = {"chat_id": chat_id, "text": text[:4096], "disable_web_page_preview": True}
+        params = {"chat_id": chat_id, "text": text[:TG_MAX_CHARS], "disable_web_page_preview": True}
         if reply_to:
             params["reply_to_message_id"] = reply_to
         self._call("sendMessage", **params)
@@ -180,6 +218,12 @@ class EriAPI:
     def submit(self, data: bytes, filename: str, key: str) -> dict:
         r = self.client.post(f"{self.base}/submit", files={"file": (filename, data)},
                              headers={"X-API-Key": key}, timeout=120)
+        r.raise_for_status()
+        return r.json()
+
+    def match_claim(self, text: str, key: str) -> dict:
+        r = self.client.post(f"{self.base}/claims/match", json={"text": text}, headers={"X-API-Key": key},
+                             timeout=120)
         r.raise_for_status()
         return r.json()
 
@@ -212,24 +256,52 @@ def handle(update: dict, cfg: Config, tg: Telegram, eri: EriAPI) -> str | None:
     if text.startswith(("/start", "/help")):
         tg.send(chat_id, HELP)
         return "help"
+    key = cfg.keys[name]
     media = _image_file(msg)
     if media is None:
         if msg.get("video") or msg.get("animation") or msg.get("video_note"):
             tg.send(chat_id, IMAGES_ONLY, reply_to=mid)
             return "refused: video"
-        tg.send(chat_id, HELP)
-        return "help"
-    tg.send(chat_id, "Searching the archive…", reply_to=mid)
+        if not text or text.startswith("/"):
+            tg.send(chat_id, HELP)
+            return "help"
+        tg.send(chat_id, "Searching the known claims…", reply_to=mid)
+        try:
+            claim = eri.match_claim(text, key)
+        except Exception as e:
+            log.warning("claim matching failed: %s", type(e).__name__)
+            tg.send(chat_id, FAILED, reply_to=mid)
+            return "failed"
+        tg.send(chat_id, format_claim_report(claim), reply_to=mid)
+        return f"claim report {claim.get('label')}"
+    caption = (msg.get("caption") or "").strip()
+    tg.send(chat_id, "Searching the archive…" if not caption else "Searching the archive and the known claims…",
+            reply_to=mid)
     try:
         data = tg.download(media[0])
-        report = eri.submit(data, media[1], cfg.keys[name])
+        report = eri.submit(data, media[1], key)
     except Exception as e:
         # Log the error type only: httpx messages include URLs, and Telegram URLs carry the token.
         log.warning("submission failed: %s", type(e).__name__)
         tg.send(chat_id, FAILED, reply_to=mid)
         return "failed"
-    tg.send(chat_id, format_report(report), reply_to=mid)
-    return f"report {report.get('label')}"
+    if not caption:
+        tg.send(chat_id, format_report(report), reply_to=mid)
+        return f"report {report.get('label')}"
+    try:
+        claim_text = format_claim_report(eri.match_claim(caption, key), note=False)
+    except Exception as e:
+        log.warning("caption matching failed: %s", type(e).__name__)
+        claim_text = "The caption search failed. Send the caption as a text message to try again."
+    note = report.get("note") or NOTE
+    image_text = format_report(report).removesuffix(note).rstrip()
+    both = f"IMAGE\n{image_text}\n\nCAPTION\n{claim_text}\n\n{note}"
+    if len(both) <= TG_MAX_CHARS:
+        tg.send(chat_id, both, reply_to=mid)
+    else:   # Telegram's limit: two messages, each with the note, rather than a cut-off note
+        tg.send(chat_id, f"IMAGE\n{image_text}\n\n{note}", reply_to=mid)
+        tg.send(chat_id, f"CAPTION\n{claim_text}\n\n{note}", reply_to=mid)
+    return f"report {report.get('label')} + caption"
 
 
 def run(cfg: Config, client: httpx.Client | None = None, max_loops: int | None = None) -> None:

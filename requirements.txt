@@ -8,3 +8,8 @@ pytest>=8
 httpx>=0.27
 beautifulsoup4>=4.12
 ruff>=0.4
+# claim matching (eri/claims): character TF-IDF and a local ONNX sentence-embedding model, no torch
+scikit-learn>=1.4
+onnxruntime>=1.17
+tokenizers>=0.15
+huggingface_hub>=0.23
