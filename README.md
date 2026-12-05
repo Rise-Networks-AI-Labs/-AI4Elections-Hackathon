@@ -206,7 +206,7 @@ a slow connection.
 | Name | Role | GitHub |
 |---|---|---|
 | Mustopha Hammed | Team lead | https://github.com/Alimusy |
-|  EL Mustapha Abimbola | | (https://github.com/Jacobi100) |
+|  EL Mustapha Abimbola | | https://github.com/Jacobi100 |
 
 ## Licence and acknowledgements
 
