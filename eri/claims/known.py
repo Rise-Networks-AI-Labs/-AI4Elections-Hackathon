@@ -4,6 +4,9 @@
 (CC BY 4.0, fully fictional). Each text belongs to one family: one claim told with a different place name.
 The organisers' true/false/misleading/unverifiable column was dropped at import, so it cannot reach any
 output (AGENTS.md rule 1).
+
+Optional column `fact_check_url`: the published fact-check for that claim. Empty for the synthetic claims; in
+production each family would link to the outlet's published fact-check, shown as "Fact-check: <url>".
 """
 from __future__ import annotations
 
@@ -29,6 +32,7 @@ class KnownClaim:
     claim_id: str
     family_id: str
     text: str
+    fact_check_url: str = ""
 
 
 def load_known(path: Path = KNOWN_CSV) -> list[KnownClaim]:
@@ -36,4 +40,5 @@ def load_known(path: Path = KNOWN_CSV) -> list[KnownClaim]:
         rows = list(csv.DictReader(f))
     if rows and "label" in rows[0]:
         raise ValueError("known claims must not carry the organisers' labels")
-    return [KnownClaim(r["claim_id"], r["family_id"], r["text"]) for r in rows]
+    return [KnownClaim(r["claim_id"], r["family_id"], r["text"], (r.get("fact_check_url") or "").strip())
+            for r in rows]

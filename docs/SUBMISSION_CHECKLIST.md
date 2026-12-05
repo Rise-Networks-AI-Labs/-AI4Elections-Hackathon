@@ -51,7 +51,10 @@ Tick items here as they land, in the same pull request as the work.
 - [x] Archive collector with INEC/IReV block
 - [x] API with per-reviewer keys and audit log; 24-hour upload deletion; CI
 - [x] Telegram bot for photos: private chats, allow-listed users, English replies, nothing stored about users
-- [ ] Bot replies in Nigerian Pidgin
+- [x] Bot replies in Nigerian Pidgin (built on `feat/bot-review`: `/language`, `eri/bot/strings/pcm.json`;
+      Pidgin strings reviewed by Ogundokun EL Mustapha Abimbola (Team Ẹ̀rí) on 5 Dec 2026)
+- [x] Confirm and Reject from Telegram, submitter only, one decision per report, logged in `audit_log`
+      (image and claim reports; claim decisions add nothing to the known claims)
 - [x] Thumbnails and matched points; pHash-only baseline; confidence intervals (measured, seed 0:
       recall@1 95% (92–97%) vs baseline 33% (27–39%), see `EVALUATION_REPORT.md`)
 - [x] 8 strong negatives reviewed (team, 2 Dec 2026): 7 reused photos removed, 1 wrong `strong`; recorded

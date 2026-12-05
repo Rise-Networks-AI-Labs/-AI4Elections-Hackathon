@@ -146,6 +146,8 @@ demo fallback if B3 runs late.
      "This tool reports evidence. A person decides." stay identical in both languages.
 4. Pidgin strings marked `needs native-speaker review`. ⏸ **STOP:** the user corrects them before merge.
 5. Leave a placeholder for the "View in browser" link; B3 fills it.
+   - Added 5 Dec after a manual test: a message that is only a control word (`confirm`, `reject`,
+     `pidgin`, `english`, …) gets a hint (`hint_decide`, `hint_language`) instead of a claim search.
 6. Tests:
    - button by the submitting reviewer;
    - by another reviewer (refused);
@@ -275,8 +277,8 @@ The agent assists; the user does these:
 | Docs in organiser templates | Done | PR #2 | |
 | Evidence and learn loop | Done | PR #3 | |
 | Real eval, baseline, intervals, negatives review | Done | PR #4 | 95% vs 33% baseline; false strong 0.6% |
-| B1 Claim matching | Done, awaiting review and merge | `feat/claim-matching` | 16 families; ONNX MiniLM + char TF-IDF; Pidgin reviewed 4 Dec; recall@1 94% (87–98%) vs 83% baseline; pcm 88% (64–96%); 0 wrong strong |
-| B2 Bot upgrade | Not started | | |
+| B1 Claim matching | Done | PR #5 | 16 families; ONNX MiniLM + char TF-IDF; Pidgin reviewed 4 Dec; recall@1 94% (87–98%) vs 83% baseline; pcm 88% (64–96%); 0 wrong strong |
+| B2 Bot upgrade | Built; waiting at ⏸ (Pidgin strings review) | `feat/bot-review` | Confirm N / Reject: none match; API: submitter-only (403), claim decisions logged with family_id, /me/settings; replies in en/pcm; photo + caption = two replies |
 | B3 Web review screen | Not started | | |
 | B4 Video keyframes | Not started | | |
 | B5 Freeze and docs | Not started | | |

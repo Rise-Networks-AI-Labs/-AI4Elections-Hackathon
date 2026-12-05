@@ -117,8 +117,8 @@ eri/
     known.py      loads them; SOURCE (commit, date, licence)
     embed.py      paraphrase-multilingual-MiniLM-L12-v2 via ONNX Runtime; one-time download to ERI_MODELS
     match.py      char 3-5-gram TF-IDF (wording) + embeddings (meaning); labels from thresholds.json
-  bot/            Telegram bot (long polling) -> POST /submit, POST /claims/match; private chats,
-                  allow-listed users only
+  bot/            Telegram bot (long polling) -> POST /submit, POST /claims/match, decisions by button;
+                  private chats, allow-listed users only; strings/en.json + strings/pcm.json
   collect/        archive collector: public fact-check pages -> data/manifest.csv + data/images/
     http.py       polite client: robots.txt + Crawl-delay, 2-3 s pause, retries, INEC/IReV hard block
     sources.py    one adapter per outlet (WordPress REST API), body + featured images, election filter
@@ -205,7 +205,8 @@ losing recall or speed past ~3,000 items.
    confidence intervals per slice.
 2. **Close the learn loop (1–3 Dec).** A `confirm` decision adds the item to the archive under
    the reviewer's name via `Archive.add_item`; every addition goes to `audit_log`.
-3. **Telegram bot, next steps (2–4 Dec)** (`eri/bot/`, built for photos). Add replies in
+3. **Telegram bot, next steps (2–4 Dec)**: buttons and Pidgin replies built (`feat/bot-review`); the
+   Pidgin strings wait for native-speaker review. Originally: add replies in
    Nigerian Pidgin (a per-user language choice, stored only as the reviewer's setting); video once
    item 6 exists; a link to the review screen once item 4 exists. Keep it thin. No phone numbers
    or profiles stored.
@@ -243,6 +244,8 @@ losing recall or speed past ~3,000 items.
   same pull request, and replace the matching `[fill in]` in `docs/` with the measured value.
 
 ## Workflow (every task)
+
+The current work queue is docs/BUILD_PLAN.md.
 
 Work in four phases, in order. Don't skip ahead.
 

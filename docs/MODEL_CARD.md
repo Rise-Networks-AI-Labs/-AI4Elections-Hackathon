@@ -13,7 +13,7 @@
 | Track and problem statement | Track 1, AI and Trustworthy Electoral Information. 1B (claim matching), extended from text to images and video, following 1D's principle of guiding verification "rather than issuing a fake/real verdict" |
 | Type | Image matching: classical computer vision, no neural network. Claim matching: character n-gram TF-IDF plus a pretrained multilingual sentence-embedding model, used as published (no training or fine-tuning by the team) |
 | Components | pHash and dHash; an LSH index of ORB descriptors that shortlists candidates in large archives; ORB local features; brute-force matching with a ratio test; RANSAC homography and a plausibility check; suppression of features shared across many archive images; a spread check; a search of the mirrored image. Claim matching (`eri/claims/`): character 3–5-gram TF-IDF (wording similarity) and `sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2` run locally through ONNX Runtime (meaning similarity), against 207 known claim texts in 16 claim families |
-| Interfaces | FastAPI service with per-reviewer keys (`POST /submit` for images, `POST /claims/match` for text); Telegram bot (private chats, allow-listed reviewers, English replies): a photo runs image matching, a text message runs claim matching, a photo with a caption runs both |
+| Interfaces | FastAPI service with per-reviewer keys (`POST /submit` for images, `POST /claims/match` for text); Telegram bot (private chats, allow-listed reviewers, replies in English or Nigerian Pidgin by the reviewer's choice): a photo runs image matching, a text message runs claim matching, a photo with a caption runs both; Confirm and Reject buttons record the submitting reviewer's decision |
 | Planned components | Video keyframe matching; an EC8A comparator on synthetic sheets only |
 | Version and date | 0.4 prototype, `[fill in: version and date at submission]` |
 | Authors | Team Ẹ̀rí. Lead: Mustopha Hammed. Second member: Ogundokun EL Mustapha Abimbola `[fill in: confirm organiser approval]` |
@@ -154,6 +154,10 @@ copies are never published.
   the report says so. Not found reads "No close match among N known claims" and never implies a claim is new
   or accurate. The organisers' true/false/misleading/unverifiable labels are not loaded, so they cannot appear
   in any output.
+- **Link to the published fact-check.** `known_claims.csv` has an optional `fact_check_url` column. When it is
+  filled, the report and the bot reply show "Fact-check: <url>" under that candidate, so the reviewer reads the
+  outlet's own published work instead of any label from Ẹ̀rí. It is empty for the synthetic claims. In
+  production, each claim family would be built from published fact-checks and link to them.
 
 ## Human oversight
 
@@ -164,8 +168,12 @@ copies are never published.
   submitted image joins the archive under that reviewer's name with the confirmed candidate's source details,
   and the addition is logged as `archive_add`. A reject adds nothing. One decision per report.
 - The tool never posts, reports or removes anything.
-- Claim reports are stored with the reviewer's name; confirm and reject on claim reports are not built yet,
-  so nothing is ever added to the known claims.
+- Only the reviewer who submitted an item may confirm or reject it (the API refuses anyone else), so a
+  decision is always made by a named person who saw the evidence.
+- Claim reports can be confirmed or rejected too. The decision is logged in `audit_log` with the claim family;
+  nothing is ever added to the known claims.
+- In Telegram, the Confirm and Reject buttons call the same decision endpoint with the tapping reviewer's own
+  key. The bot records that person's decision; it never decides by itself.
 
 ## Ethical and legal considerations
 
@@ -181,7 +189,8 @@ copies are never published.
   assistant made by Anthropic, under the team's direction. The team reviewed, tested and takes responsibility
   for all submitted work. The claim evaluation set (English rewordings, Nigerian Pidgin and mixed drafts, unseen
   claims) was drafted with Claude; the Pidgin and mixed drafts were reviewed by Ogundokun EL Mustapha Abimbola (Team Ẹ̀rí) on 4 Dec 2026 before any number
-  was reported. `[fill in: any other AI tools used]`
+  was reported. The Telegram bot's Pidgin reply strings were also drafted with Claude and reviewed by the same
+  team member on 5 Dec 2026. `[fill in: any other AI tools used]`
 
 ## Maintenance
 

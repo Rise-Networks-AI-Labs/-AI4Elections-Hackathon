@@ -42,6 +42,8 @@
 ## 3. Privacy and data protection
 
 - **Personal data collected:** none from users. Bot and web users are not profiled; no phone numbers stored.
+  The only stored preference is the reply language (English or Pidgin), kept against the reviewer name in the
+  API database (`reviewer_settings`), never against a Telegram account.
   Uploaded media may show people; it is deleted after 24 hours unless a reviewer saves it (`eri/retention.py`).
   Text sent for claim matching is kept the same way (`uploads/<id>.txt`, deleted after 24 hours); the stored
   report keeps only the matched known claims and their signals, not the text.

@@ -3,7 +3,8 @@
     uvicorn eri.api.main:app
     python -m eri.bot
 
-Settings come from .env: TELEGRAM_BOT_TOKEN, ERI_API_URL, ERI_BOT_USERS, ERI_REVIEWER_KEYS.
+Settings come from .env: TELEGRAM_BOT_TOKEN, ERI_API_URL, ERI_BOT_USERS, ERI_REVIEWER_KEYS, and optionally
+ERI_PUBLIC_URL (the web review screen; replies link to it when set).
 """
 from __future__ import annotations
 
@@ -34,7 +35,8 @@ def main() -> int:
     if problems:
         print("Cannot start the bot:\n  " + "\n  ".join(problems), file=sys.stderr)
         return 2
-    cfg = Config(token=token, api_url=os.getenv("ERI_API_URL", "http://127.0.0.1:8000"), users=users, keys=keys)
+    cfg = Config(token=token, api_url=os.getenv("ERI_API_URL", "http://127.0.0.1:8000"), users=users, keys=keys,
+                 public_url=os.getenv("ERI_PUBLIC_URL", "").strip())
     try:
         run(cfg)
     except KeyboardInterrupt:

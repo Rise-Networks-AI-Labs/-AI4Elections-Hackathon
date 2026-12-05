@@ -105,10 +105,17 @@ class ClaimMatcher:
             if len(best) == len(self.families):
                 break
         order = sorted(best.values(), key=lambda i: -score[i])[:top]
-        return [{"family_id": self.known[i].family_id, "claim_id": self.known[i].claim_id,
-                 "text": strip_verdict(self.known[i].text), "score": float(score[i]),
+        out = []
+        for i in order:
+            k = self.known[i]
+            c = {"family_id": k.family_id, "claim_id": k.claim_id, "text": strip_verdict(k.text),
+                 "score": float(score[i]),
                  "meaning_similarity": round(float(meaning[i]), 3) if (mode or self.mode) == "main" else None,
-                 "wording_similarity": round(float(wording[i]), 3)} for i in order]
+                 "wording_similarity": round(float(wording[i]), 3)}
+            if k.fact_check_url:
+                c["fact_check_url"] = k.fact_check_url
+            out.append(c)
+        return out
 
     def match(self, text: str, top: int = 5) -> dict:
         text = (text or "").strip()[:MAX_CHARS]
