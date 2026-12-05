@@ -34,7 +34,7 @@ These follow the organisers' templates in
 
 Prototype. Image matching, caption and claim matching, the evaluation tools, the 24-hour upload deletion
 job, a review API, the archive collector and a Telegram bot (photos and text; private chats, allow-listed
-reviewers, English replies) are in the repository. Video and the web review screen are not built yet. The
+reviewers; replies in English or Nigerian Pidgin; Confirm and Reject buttons) are in the repository. Video and the web review screen are not built yet. The
 EC8A comparator was dropped for the submission.
 
 Claim matching searches the organisers' 207 synthetic claims (16 claim families). On 72 synthetic test
@@ -145,23 +145,43 @@ pHash/dHash-only baseline run on the same queries, and writes everything to `dat
 
 **Review and learn (API).** Each report candidate carries its matched point pairs (`points`: query x, y and
 archive x, y as fractions of each image), and `GET /items/{id}/thumbnail` returns the archive item's
-thumbnail, so a review screen can show both pictures side by side. A reviewer then calls
-`POST /reports/{id}/decision` once per report:
+thumbnail, so a review screen can show both pictures side by side. The reviewer who submitted the item
+then calls `POST /reports/{id}/decision` once per report, naming the candidate by `item_id` (image reports)
+or `family_id` (claim reports):
 
-- `confirm` adds the submitted image to the archive under the reviewer's name, with the confirmed
-  candidate's source details, so the next copy is found directly. Both the decision and the addition
-  are written to `audit_log`.
+- `confirm` on an image report adds the submitted image to the archive under the reviewer's name, with the
+  confirmed candidate's source details, so the next copy is found directly. Both the decision and the
+  addition are written to `audit_log`.
+- `confirm` on a claim report is logged only; nothing is added to the known claims.
 - `reject` adds nothing and is logged.
-- A second decision on the same report is refused (409). If the upload was already deleted by the
-  24-hour job, nothing is recorded (410).
+- Only the reviewer who submitted the item may decide (403 for anyone else). A second decision on the same
+  report is refused (409). If the upload was already deleted by the 24-hour job, nothing is recorded (410).
+
+`GET /me/settings` and `PUT /me/settings` (`{"language": "en"}` or `"pcm"`) hold the reviewer's reply
+language, stored against the reviewer name.
 
 ## Telegram bot
 
 A registered fact-checker sends a photo to the bot in a private chat and gets the report back: the
 summary, up to 5 candidates with outlet, date, link and each signal, the archive size and date, and
 the note "This tool reports evidence. A person decides." A text message gets a claim report (the known
-claims it most resembles, each with meaning and wording similarity). A photo with a caption gets both, in
-an IMAGE and a CAPTION section. The bot never confirms or rejects anything.
+claims it most resembles, each with meaning and wording similarity). A photo with a caption gets two
+replies, IMAGE and CAPTION, one per report.
+
+Under each report with a `strong` or `possible` candidate there are buttons: **Confirm 1**, **Confirm 2**, …
+for each such candidate and one **Reject: none match**. A tap records your decision through the API under
+your reviewer name (and, for an image, adds it to the archive); the message then reads "Confirmed by <you>"
+or "Rejected by <you>" and the buttons disappear. Only the reviewer who sent the item can decide, once. The
+bot records a person's decision; it never decides by itself.
+
+`/language` switches replies between English and Nigerian Pidgin. The choice is stored as a setting of your
+reviewer name in the API database, not with your Telegram account. The labels (`strong`, `possible`,
+`not_found`), the signal names and the note stay the same in both languages. When `ERI_PUBLIC_URL` is set,
+each reply also links to the report on the web review screen.
+
+A message that is only a control word (`confirm`, `reject`, `pidgin`, `english`, …) gets a short hint
+(use the buttons under a report, or the language buttons) instead of being searched as a claim. Sentences
+are always searched.
 
 1. In Telegram, message @BotFather, send `/newbot`, and copy the token into `.env` as `TELEGRAM_BOT_TOKEN`.
 2. Start the API: `uvicorn eri.api.main:app`.
@@ -170,14 +190,15 @@ an IMAGE and a CAPTION section. The bot never confirms or rejects anything.
    `ERI_BOT_USERS=<id>:<reviewer name>` (the name must also be in `ERI_REVIEWER_KEYS`), then restart the bot.
 
 The bot answers only users in `ERI_BOT_USERS`, and only in private chats; group messages are ignored.
-It stores nothing about users, and the token is redacted from its logs. Photos and text only for now.
+It stores nothing about Telegram users, and the token is redacted from its logs. Photos and text only for now.
 
 ## Accessibility and languages
 
-Image matching has no language. Fact-checkers can use Ẹ̀rí from a Telegram chat (plain-text replies, no web page to load); replies are in English. Caption and claim
+Image matching has no language. Fact-checkers can use Ẹ̀rí from a Telegram chat (plain-text replies, no web page to load); replies are in English or Nigerian
+Pidgin (`/language`; the Pidgin strings were reviewed by Ogundokun EL Mustapha Abimbola (Team Ẹ̀rí) on 5 Dec 2026). Caption and claim
 matching accepts English, Nigerian Pidgin and mixed English–Pidgin text and is measured per language on
-synthetic text; Hausa, Yoruba and Igbo are not tested. Planned for submission: bot replies in Nigerian Pidgin
-and a review screen that works on a slow connection.
+synthetic text; Hausa, Yoruba and Igbo are not tested. Planned for submission: a review screen that works on
+a slow connection.
 `[fill in: what is built and measured at submission, and WCAG status]`
 
 ## Team and contributions

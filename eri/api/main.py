@@ -2,15 +2,18 @@
 
 POST /submit                  upload an image, get a report
 GET  /reports/{id}            fetch a stored report
-POST /reports/{id}/decision   reviewer confirms or rejects a candidate (audit-logged). One decision
-                              per report. "confirm" also adds the submitted image to the archive
-                              under the reviewer's name (the learn step), logged as `archive_add`;
-                              "reject" adds nothing.
+POST /reports/{id}/decision   the reviewer who submitted the report confirms or rejects a candidate
+                              (audit-logged; anyone else gets 403). One decision per report. Image
+                              reports name the candidate by `item_id`: "confirm" also adds the submitted
+                              image to the archive under the reviewer's name (the learn step), logged as
+                              `archive_add`; "reject" adds nothing. Claim reports name it by `family_id`:
+                              the decision is logged and nothing is added to the known claims.
 GET  /items/{id}/thumbnail    small JPEG preview of an archive item, for the side-by-side view
 POST /claims/match            match a caption or claim text against the known claims (eri.claims). The text
                               is kept in uploads/<id>.txt, so it is deleted after 24 hours like images; the
-                              stored report holds only the candidates. Decisions on claim reports are not
-                              built yet.
+                              stored report holds only the candidates.
+GET  /me/settings             the calling reviewer's settings ({"language": "en" | "pcm"})
+PUT  /me/settings             change them. Stored against the reviewer name only, never a Telegram profile.
 
 Auth for the prototype: each reviewer has an API key in ERI_REVIEWER_KEYS
 ("alice:key1,bob:key2"), sent as the X-API-Key header. Replace with real logins +
@@ -52,8 +55,12 @@ db.executescript("""
 CREATE TABLE IF NOT EXISTS reports (id TEXT PRIMARY KEY, reviewer TEXT, created_at TEXT, report TEXT);
 CREATE TABLE IF NOT EXISTS audit_log (
     id INTEGER PRIMARY KEY, at TEXT, reviewer TEXT, report_id TEXT,
-    item_id INTEGER, decision TEXT, note TEXT);
+    item_id INTEGER, decision TEXT, note TEXT, family_id TEXT);
+CREATE TABLE IF NOT EXISTS reviewer_settings (reviewer TEXT PRIMARY KEY, language TEXT NOT NULL);
 """)
+if "family_id" not in {r[1] for r in db.execute("PRAGMA table_info(audit_log)")}:
+    db.execute("ALTER TABLE audit_log ADD COLUMN family_id TEXT")   # databases made before claim decisions
+    db.commit()
 
 _DECIDE_LOCK = threading.Lock()   # one decision per report, even when two arrive at once
 _CLAIMS_LOCK = threading.Lock()
@@ -88,9 +95,9 @@ def _upload_path(rid: str) -> Path | None:
     return None
 
 
-def _audit(who: str, rid: str, item_id: int, decision: str, note: str) -> None:
-    db.execute("INSERT INTO audit_log (at, reviewer, report_id, item_id, decision, note) VALUES (?,?,?,?,?,?)",
-               (_now(), who, rid, item_id, decision, note))
+def _audit(who: str, rid: str, item_id: int | None, decision: str, note: str, family_id: str | None = None) -> None:
+    db.execute("INSERT INTO audit_log (at, reviewer, report_id, item_id, decision, note, family_id) "
+               "VALUES (?,?,?,?,?,?,?)", (_now(), who, rid, item_id, decision, note, family_id))
 
 
 @app.post("/submit")
@@ -122,9 +129,10 @@ def get_report(rid: str, who: str = Depends(reviewer)):
 
 
 class Decision(BaseModel):
-    item_id: int
+    item_id: int | None = None       # image reports
+    family_id: str | None = None     # claim reports
     decision: Literal["confirm", "reject"]
-    note: str = ""
+    note: str = Field("", max_length=500)
 
 
 @app.post("/reports/{rid}/decision")
@@ -134,14 +142,18 @@ def decide(rid: str, d: Decision, who: str = Depends(reviewer)):
 
 
 def _decide(rid: str, d: Decision, who: str) -> dict:
-    row = db.execute("SELECT report FROM reports WHERE id=?", (rid,)).fetchone()
+    row = db.execute("SELECT reviewer, report FROM reports WHERE id=?", (rid,)).fetchone()
     if not row:
         raise HTTPException(404, "No such report")
-    report = json.loads(row[0])
-    if report.get("kind") == "claim":
-        raise HTTPException(400, "Decisions on claim reports are not built yet; nothing was recorded.")
+    submitter, report = row[0], json.loads(row[1])
+    if who != submitter:
+        raise HTTPException(403, "Only the reviewer who submitted this report can decide on it; nothing was recorded.")
     if report.get("status", "unconfirmed") != "unconfirmed":
         raise HTTPException(409, f"Report already {report['status']} by {report.get('decided_by')}")
+    if report.get("kind") == "claim":
+        return _decide_claim(rid, report, d, who)
+    if d.item_id is None:
+        raise HTTPException(400, "item_id is required for an image report")
     cand = next((c for c in report["candidates"] if c["item_id"] == d.item_id), None)
     if cand is None:
         raise HTTPException(400, "item_id is not a candidate in this report")
@@ -172,6 +184,21 @@ def _decide(rid: str, d: Decision, who: str) -> dict:
     db.execute("UPDATE reports SET report=? WHERE id=?", (json.dumps(report), rid))
     db.commit()
     return {"ok": True, "status": report["status"], "decided_by": who, "added_item_id": added}
+
+
+def _decide_claim(rid: str, report: dict, d: Decision, who: str) -> dict:
+    """A claim decision is only recorded: nothing is added to the known claims."""
+    if not d.family_id:
+        raise HTTPException(400, "family_id is required for a claim report")
+    if not any(c["family_id"] == d.family_id for c in report["candidates"]):
+        raise HTTPException(400, "family_id is not a candidate in this report")
+    _audit(who, rid, None, d.decision, d.note, family_id=d.family_id)
+    report["status"] = "confirmed" if d.decision == "confirm" else "rejected"
+    report["decided_by"] = who
+    report["decided_family_id"] = d.family_id
+    db.execute("UPDATE reports SET report=? WHERE id=?", (json.dumps(report), rid))
+    db.commit()
+    return {"ok": True, "status": report["status"], "decided_by": who, "added_item_id": None}
 
 
 @app.get("/items/{item_id}/thumbnail")
@@ -207,3 +234,25 @@ def claims_match(body: ClaimText, who: str = Depends(reviewer)):
     db.execute("INSERT INTO reports VALUES (?,?,?,?)", (rid, who, _now(), json.dumps(report)))
     db.commit()
     return report
+
+
+class Settings(BaseModel):
+    language: Literal["en", "pcm"]
+
+
+def _settings(who: str) -> dict:
+    row = db.execute("SELECT language FROM reviewer_settings WHERE reviewer=?", (who,)).fetchone()
+    return {"reviewer": who, "language": row[0] if row else "en"}
+
+
+@app.get("/me/settings")
+def get_settings(who: str = Depends(reviewer)):
+    return _settings(who)
+
+
+@app.put("/me/settings")
+def put_settings(s: Settings, who: str = Depends(reviewer)):
+    db.execute("INSERT INTO reviewer_settings (reviewer, language) VALUES (?, ?) "
+               "ON CONFLICT(reviewer) DO UPDATE SET language=excluded.language", (who, s.language))
+    db.commit()
+    return _settings(who)

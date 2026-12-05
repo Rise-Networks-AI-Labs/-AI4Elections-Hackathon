@@ -133,6 +133,19 @@ real WhatsApp re-shares (`[fill in: real pairs test, 5–10 viral copies against
 No screenshots of these cases: they are real published images, and test copies are never published
 (AGENTS.md rule 10). The failures are described in text; screenshots and the demo use synthetic scenes only.
 
+**Claim matching: unseen Pidgin claim matched as `possible`** (run of 4 Dec 2026, seed 0, test split; fully
+synthetic text).
+- Query (`unseen.csv`, U23, `pcm`): "Soldiers go dey every polling unit for Kano LGA-3 tomorrow." It matches no
+  claim family.
+- Top candidate: F03, "Polling unit in Kano LGA-3 opened on schedule, per the observer checklist." (CLM-0026),
+  labelled `possible`: meaning similarity 0.489, wording similarity 0.457; weighted score 0.470 against the
+  `possible` threshold of 0.46. Second: F15, "My cousin says the polling unit in Kano LGA-3 has a problem,
+  nobody knows what." (meaning 0.436, wording 0.414).
+- Likely cause: the same place name and "polling unit" lift both signals, though the claims say different
+  things. Both signals are moderate, so the reviewer sees a weak `possible`, not a `strong`.
+- Not changed, to avoid tuning on the test set. Candidate fix after submission: reduce the weight of place
+  names in the wording signal, or require a minimum meaning similarity for `possible`.
+
 ## 9. Reproducibility
 
 ```bash

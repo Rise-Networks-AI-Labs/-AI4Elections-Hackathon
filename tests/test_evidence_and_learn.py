@@ -195,8 +195,10 @@ def test_second_decision_is_refused_and_adds_nothing(api):
     body = {"item_id": rep["candidates"][0]["item_id"], "decision": "confirm"}
     assert client.post(f"/reports/{rep['id']}/decision", headers=KEY, json=body).status_code == 200
     size = len(mod.archive)
-    r = client.post(f"/reports/{rep['id']}/decision", headers={"X-API-Key": "key-b"}, json=body)
+    r = client.post(f"/reports/{rep['id']}/decision", headers=KEY, json=body)
     assert r.status_code == 409 and "amina" in r.json()["detail"]
+    r = client.post(f"/reports/{rep['id']}/decision", headers={"X-API-Key": "key-b"}, json=body)
+    assert r.status_code == 403          # only the reviewer who submitted may decide
     assert len(mod.archive) == size
     assert [row[3] for row in _audit(mod)] == ["confirm", "archive_add"]
 

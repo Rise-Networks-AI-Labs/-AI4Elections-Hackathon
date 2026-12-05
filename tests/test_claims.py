@@ -52,9 +52,33 @@ def base_matcher() -> ClaimMatcher:
 def test_known_claims_carry_no_organiser_label():
     with KNOWN_CSV.open(newline="") as f:
         header = next(csv.reader(f))
-    assert header == ["claim_id", "family_id", "text"]
+    assert header == ["claim_id", "family_id", "text", "fact_check_url"]
     known = load_known()
     assert len(known) == 207 and len({k.family_id for k in known}) == 16
+
+
+def test_synthetic_claims_have_no_fact_check_link_and_reports_omit_it(base_matcher):
+    assert all(k.fact_check_url == "" for k in load_known())
+    assert all("fact_check_url" not in c for c in base_matcher.match("Voting has been moved")["candidates"])
+
+
+def test_fact_check_url_is_shown_when_present(tmp_path):
+    from eri.bot.bot import format_claim_report
+    p = tmp_path / "k.csv"
+    p.write_text("claim_id,family_id,text,fact_check_url\n"
+                 "C1,F01,Ballot boxes arrived late.,https://example.org/fc/1\nC2,F02,Voting app works.,\n")
+    known = load_known(p)
+    assert known[0].fact_check_url == "https://example.org/fc/1" and known[1].fact_check_url == ""
+    rep = ClaimMatcher(known, thresholds=THRESH).match("Ballot boxes arrived late.")
+    assert rep["candidates"][0]["fact_check_url"] == "https://example.org/fc/1"
+    assert "fact_check_url" not in rep["candidates"][1]
+    assert "   Fact-check: https://example.org/fc/1" in format_claim_report(rep)
+
+
+def test_old_file_without_the_column_still_loads(tmp_path):
+    p = tmp_path / "k.csv"
+    p.write_text("claim_id,family_id,text\nC1,F01,x\n")
+    assert load_known(p)[0].fact_check_url == ""
 
 
 def test_loading_a_file_with_labels_is_refused(tmp_path):
@@ -273,13 +297,17 @@ def test_claims_api_rejects_empty_and_too_long_text(client):
     assert c.post("/claims/match", json={"text": "a" * (MAX_CHARS + 1)}, headers=key).status_code == 422
 
 
-def test_no_decision_on_claim_reports_yet(client):
+def test_claim_decision_needs_family_id_not_item_id(client):
     c, api = client
     key = {"X-API-Key": "test-key"}
     rid = c.post("/claims/match", json={"text": "Voting has been moved to next week."}, headers=key).json()["id"]
     r = c.post(f"/reports/{rid}/decision", headers=key, json={"item_id": 1, "decision": "confirm"})
-    assert r.status_code == 400
+    assert r.status_code == 400 and "family_id" in r.json()["detail"]
     assert not api.db.execute("SELECT * FROM audit_log").fetchall()
+    r = c.post(f"/reports/{rid}/decision", headers=key, json={"family_id": "F06", "decision": "reject"})
+    assert r.status_code == 200 and r.json()["added_item_id"] is None
+    assert api.db.execute("SELECT reviewer, item_id, family_id, decision FROM audit_log").fetchall() == [
+        ("tester", None, "F06", "reject")]
 
 
 def test_retention_deletes_old_claim_texts(tmp_path):
