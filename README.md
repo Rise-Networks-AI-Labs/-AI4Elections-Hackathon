@@ -205,8 +205,8 @@ a slow connection.
 
 | Name | Role | GitHub |
 |---|---|---|
-| Mustopha Hammed | Team lead | `[fill in]` |
-| Ogundokun EL Mustapha Abimbola | Backend and AI engineering | [Jacobi100](https://github.com/Jacobi100) |
+| Mustopha Hammed | Team lead | https://github.com/Alimusy |
+|  EL Mustapha Abimbola | | (https://github.com/Jacobi100) |
 
 ## Licence and acknowledgements
 
