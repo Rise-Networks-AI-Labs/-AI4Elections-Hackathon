@@ -28,11 +28,13 @@ import sqlite3
 import threading
 import time
 import uuid
+from collections.abc import Iterator
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Literal
 
 from fastapi import Depends, FastAPI, File, Header, HTTPException, UploadFile
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
@@ -64,6 +66,7 @@ if "family_id" not in {r[1] for r in db.execute("PRAGMA table_info(audit_log)")}
     db.commit()
 
 _DECIDE_LOCK = threading.Lock()   # one decision per report, even when two arrive at once
+_ARCHIVE_LOCK = threading.Lock()  # searches run in worker threads; a confirm must not change the archive mid-search
 _CLAIMS_LOCK = threading.Lock()
 _claims: ClaimMatcher | None = None   # built on the first claim request (loads the model once)
 
@@ -103,7 +106,7 @@ def _audit(who: str, rid: str, item_id: int | None, decision: str, note: str, fa
 
 @app.post("/submit")
 async def submit(file: UploadFile = File(...), who: str = Depends(reviewer)):
-    return submit_image(await file.read(), who)
+    return await run_in_threadpool(submit_image, await file.read(), who)   # keeps other requests moving
 
 
 def submit_image(raw: bytes, who: str) -> dict:
@@ -117,7 +120,8 @@ def submit_image(raw: bytes, who: str) -> dict:
     rid = uuid.uuid4().hex
     (UPLOADS / f"{rid}.bin").write_bytes(raw)        # deleted after 24h by eri.retention
     t = time.perf_counter()
-    report = match(archive, img)
+    with _ARCHIVE_LOCK:
+        report = match(archive, img)
     report.update(id=rid, seconds=round(time.perf_counter() - t, 2), status="unconfirmed")
     db.execute("INSERT INTO reports VALUES (?,?,?,?)", (rid, who, _now(), json.dumps(report)))
     db.commit()
@@ -181,7 +185,8 @@ def _decide(rid: str, d: Decision, who: str) -> dict:
         except ValueError as e:
             raise HTTPException(410, "The stored upload could not be read; nothing was recorded.") from e
         meta = {k: cand["meta"].get(k, "") for k in ("source_url", "outlet", "published", "title", "description")}
-        added = archive.add_item(img, meta, reviewer=who)
+        with _ARCHIVE_LOCK:
+            added = archive.add_item(img, meta, reviewer=who)
 
     _audit(who, rid, d.item_id, d.decision, d.note)
     if added is not None:
@@ -279,11 +284,18 @@ def set_language(who: str, language: str) -> dict:
     return _settings(who)
 
 
-def _reports_for_web(limit: int, offset: int) -> list[tuple[str, str, str, dict]]:
-    """Newest reports first: (id, submitting reviewer, created_at, report)."""
-    rows = db.execute("SELECT id, reviewer, created_at, report FROM reports ORDER BY created_at DESC, rowid DESC "
-                      "LIMIT ? OFFSET ?", (limit, offset)).fetchall()
-    return [(r[0], r[1], r[2], json.loads(r[3])) for r in rows]
+def _reports_for_web(who: str | None = None, batch: int = 50) -> Iterator[tuple[str, str, str, dict]]:
+    """Newest reports first: (id, submitting reviewer, created_at, report); only `who`'s when given.
+    Read in batches, so a page stops as soon as it has enough rows and old reports stay reachable."""
+    offset = 0
+    while True:
+        rows = db.execute("SELECT id, reviewer, created_at, report FROM reports WHERE ?1 IS NULL OR reviewer = ?1 "
+                          "ORDER BY created_at DESC, rowid DESC LIMIT ?2 OFFSET ?3", (who, batch, offset)).fetchall()
+        for r in rows:
+            yield r[0], r[1], r[2], json.loads(r[3])
+        if len(rows) < batch:
+            return
+        offset += batch
 
 
 def _report_row(rid: str) -> tuple[str, str, dict] | None:

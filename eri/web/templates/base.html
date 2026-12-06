@@ -13,7 +13,7 @@
 <a class="skip" href="#main">{{ t('skip') }}</a>
 <header class="top">
  <div class="bar">
-  <a class="brand" href="/app/check"><span class="brand-name">Ẹ̀rí</span><span class="brand-line">{{ t('brand_line') }}</span></a>
+  <a class="brand" href="{{ '/app/check' if me else '/' }}"><span class="brand-name">Ẹ̀rí</span><span class="brand-line">{{ t('brand_line') }}</span></a>
   {% if me %}
   <nav class="nav" aria-label="Main">
    <a href="/app/check" {% if path.startswith('/app/check') %}aria-current="page"{% endif %}>{{ t('nav_check') }}</a>

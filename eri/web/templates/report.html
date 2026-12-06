@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% block title %}{{ t('kind_' ~ r.kind) }}{% endblock %}
-{% block body_class %}page-report{% if r.is_owner and r.best and r.decision.status == 'unconfirmed' %} has-action{% endif %}{% endblock %}
+{% block body_class %}page-report{% if r.is_owner and r.shown and r.decision.status == 'unconfirmed' %} has-action{% endif %}{% endblock %}
 {% block main %}
 <article class="report">
  <header class="r-head label-{{ r.label }}">
@@ -18,8 +18,8 @@
  {% if message %}<p class="notice" role="status">{{ t(message) }}</p>{% endif %}
  {% if error %}<p class="notice error" role="alert">{{ t(error) }}</p>{% endif %}
 
- {% if r.best %}
- {% set c = r.best %}
+ {% if r.shown %}
+ {% set c = r.shown %}
  <section class="evidence" aria-labelledby="ev-h">
   <div class="ev-head">
    <h2 id="ev-h">{{ t('candidate_of', n=c.n, total=r.candidates|length) }}</h2>
@@ -109,9 +109,9 @@
  {% endif %}
 
  <section class="others" aria-labelledby="oth-h">
-  <h2 id="oth-h">{{ t('others_title') if r.best else t('closest_title') }}</h2>
+  <h2 id="oth-h">{{ t('others_title') if r.shown else t('closest_title') }}</h2>
   <ol class="cands">
-   {% for o in (r.others if r.best else r.candidates) %}
+   {% for o in r.others %}
    <li class="cand">
     <span class="cand-n" aria-hidden="true">{{ o.n }}</span>
     <span class="badge b-{{ o.label }}">{{ t('label_' ~ o.label) }}</span>
@@ -123,6 +123,7 @@
     <span class="cand-main">{{ t('known_claim', family=o.family_id) }}<span class="cand-title">{{ o.text }}</span></span>
     <span class="cand-sigs"><span>{{ t('sig_meaning') }} {{ '%.2f'|format(o.meaning) if o.meaning is not none else t('na') }}</span><span>{{ t('sig_wording') }} {{ '%.2f'|format(o.wording) if o.wording is not none else t('na') }}</span></span>
     {% endif %}
+    {% if o.label != 'not_found' %}<a class="link cand-link" href="/app/reports/{{ r.id }}?c={{ o.n }}#ev-h">{{ t('view_candidate') }}<span class="vh"> {{ t('candidate_of', n=o.n, total=r.candidates|length) }}</span></a>{% endif %}
    </li>
    {% else %}
    <li class="muted">—</li>

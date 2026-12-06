@@ -29,6 +29,16 @@
     });
   });
 
+  /* Back button: the browser may restore the page as it was left, with the search still "running" */
+  window.addEventListener("pageshow", e => {
+    if (!e.persisted) return;
+    $$("form[data-searching]").forEach(form => {
+      const box = form.querySelector(".searching");
+      if (box) box.hidden = true;
+      $$("button[type=submit]", form).forEach(b => { b.disabled = false; });
+    });
+  });
+
   /* drop, paste, choose, camera, preview */
   const drop = document.querySelector("[data-drop]");
   if (drop) {
@@ -38,10 +48,14 @@
     const empty = drop.querySelector(".drop-empty");
     const preview = drop.querySelector(".drop-preview");
     const img = drop.querySelector("[data-preview]");
+    const fileError = form.querySelector("[data-file-error]");
+    form.querySelector("[data-camera-label]").hidden = false;
     let url = null;
     const ok = f => f && /^image\/(jpeg|png|webp)$/.test(f.type);
     const use = f => {
-      if (!ok(f)) return;
+      if (!f) return;
+      fileError.hidden = ok(f);
+      if (!ok(f)) { file.value = ""; empty.hidden = false; preview.hidden = true; return; }
       const dt = new DataTransfer();
       dt.items.add(f);
       file.files = dt.files;

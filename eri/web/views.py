@@ -81,16 +81,26 @@ def _decision(report: dict, cands: list[dict], key: str, chosen, t) -> dict:
     """The decision on a report, if any. `key`/`chosen` say which candidate was confirmed."""
     status = _status(report)
     who = report.get("decided_by", "")
-    text = ""
+    text, n = "", None
     if status == "rejected":
         text = t("decided_reject", who=who)
     elif status == "confirmed":
         n = next((c["n"] for c in cands if chosen is not None and c[key] == chosen), None)
         text = t("decided_confirm", who=who, n=n) if n else t("status_confirmed", who=who) + "."
-    return {"status": status, "who": who, "text": text, "added_item_id": report.get("added_item_id")}
+    return {"status": status, "who": who, "text": text, "n": n, "added_item_id": report.get("added_item_id")}
 
 
-def image_view(rid: str, report: dict, submitter: str, viewer: str, t) -> dict:
+def _shown(cands: list[dict], best: dict | None, decision: dict, open_n: int | None) -> dict | None:
+    """The candidate opened on the page: the one asked for (?c=N), else the confirmed one, else the best.
+    Only strong and possible candidates open; not_found ones stay as rows with their signals."""
+    for n in (open_n, decision["n"]):
+        c = next((c for c in cands if c["n"] == n and c["label"] != "not_found"), None)
+        if c:
+            return c
+    return best
+
+
+def image_view(rid: str, report: dict, submitter: str, viewer: str, t, open_n: int | None = None) -> dict:
     """Template context for an image report."""
     label = label_of(report.get("label"))
     cands = []
@@ -120,6 +130,7 @@ def image_view(rid: str, report: dict, submitter: str, viewer: str, t) -> dict:
         where = f"{best['outlet']}, {best['date']}" if best else t("unknown_outlet")
         summary = t(f"summary_{label}_image", where=where)
     decision = _decision(report, cands, "item_id", report.get("confirmed_item_id"), t)
+    shown = _shown(cands, best, decision, open_n)
     return {
         "kind": "image",
         "id": rid,
@@ -132,13 +143,14 @@ def image_view(rid: str, report: dict, submitter: str, viewer: str, t) -> dict:
         "is_owner": viewer == submitter,
         "candidates": cands,
         "best": best,
-        "others": [c for c in cands if c is not best],
+        "shown": shown,
+        "others": [c for c in cands if c is not shown],
         "decision": decision,
         "note": report.get("note") or NOTE,
     }
 
 
-def claim_view(rid: str, report: dict, submitter: str, viewer: str, t) -> dict:
+def claim_view(rid: str, report: dict, submitter: str, viewer: str, t, open_n: int | None = None) -> dict:
     """Template context for a claim (text) report."""
     label = label_of(report.get("label"))
     cands = []
@@ -159,6 +171,7 @@ def claim_view(rid: str, report: dict, submitter: str, viewer: str, t) -> dict:
         summary = t(f"headline_{label}_claim", family=best["family_id"])   # the claim text is quoted below
     method = t("method_main") if report.get("method", "").startswith("meaning") else t("method_baseline")
     decision = _decision(report, cands, "family_id", report.get("decided_family_id"), t)
+    shown = _shown(cands, best, decision, open_n)
     return {
         "kind": "claim",
         "id": rid,
@@ -173,18 +186,20 @@ def claim_view(rid: str, report: dict, submitter: str, viewer: str, t) -> dict:
         "is_owner": viewer == submitter,
         "candidates": cands,
         "best": best,
-        "others": [c for c in cands if c is not best],
+        "shown": shown,
+        "others": [c for c in cands if c is not shown],
         "decision": decision,
         "note": report.get("note") or NOTE,
     }
 
 
-def report_view(rid: str, report: dict, submitter: str, viewer: str, t) -> dict:
-    return (claim_view if report.get("kind") == "claim" else image_view)(rid, report, submitter, viewer, t)
+def report_view(rid: str, report: dict, submitter: str, viewer: str, t, open_n: int | None = None) -> dict:
+    return (claim_view if report.get("kind") == "claim" else image_view)(
+        rid, report, submitter, viewer, t, open_n)
 
 
 def list_row(rid: str, submitter: str, created_at: str, report: dict, t) -> dict:
-    """One row of the Reports list."""
+    """One row of the Reports list. A not_found report has nothing to decide, so it never waits for a decision."""
     kind = "claim" if report.get("kind") == "claim" else "image"
     label = label_of(report.get("label"))
     status = _status(report)
@@ -198,8 +213,10 @@ def list_row(rid: str, submitter: str, created_at: str, report: dict, t) -> dict
     else:
         where = (f"{t('known_claim', family=top.get('family_id', ''))}: {strip_verdict(top.get('text') or '')}"
                  if label != "not_found" else t("summary_not_found_claim", n=report.get("known_claims", 0)))
-    status_text = {"unconfirmed": t("status_open"), "confirmed": t("status_confirmed", who=who),
-                   "rejected": t("status_rejected", who=who)}[status]
+    if status == "unconfirmed" and label == "not_found":
+        status = "none"
+    status_text = {"none": t("label_not_found"), "unconfirmed": t("status_open"),
+                   "confirmed": t("status_confirmed", who=who), "rejected": t("status_rejected", who=who)}[status]
     return {"id": rid, "kind": kind, "label": label, "where": where, "status": status,
             "status_text": status_text, "submitter": submitter, "when": nice_time(created_at)}
 

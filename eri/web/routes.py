@@ -10,10 +10,12 @@ from __future__ import annotations
 import logging
 import os
 import secrets
+from itertools import islice
 from pathlib import Path
 from urllib.parse import quote
 
 from fastapi import APIRouter, FastAPI, File, Form, HTTPException, Request, UploadFile
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from jinja2 import Environment, FileSystemLoader, select_autoescape
@@ -58,7 +60,7 @@ def install(app: FastAPI) -> None:
             response.headers["X-Content-Type-Options"] = "nosniff"
             response.headers["X-Frame-Options"] = "DENY"
             if not request.url.path.startswith("/app/static"):
-                response.headers["Cache-Control"] = "no-store"
+                response.headers.setdefault("Cache-Control", "no-store")   # images set their own private caching
         return response
 
 
@@ -104,8 +106,7 @@ def _redirect(url: str) -> RedirectResponse:
 
 def _own_recent(who: str, n: int = 3) -> list[dict]:
     t = translator(_lang(who))
-    rows = [r for r in api._reports_for_web(200, 0) if r[1] == who][:n]
-    return [views.list_row(rid, sub, at, rep, t) for rid, sub, at, rep in rows]
+    return [views.list_row(rid, sub, at, rep, t) for rid, sub, at, rep in islice(api._reports_for_web(who), n)]
 
 
 # ---------- sign in ----------
@@ -167,7 +168,7 @@ async def check_photo(request: Request, file: UploadFile | None = File(None), cs
     if not raw:
         return _redirect("/app/check?e=err_no_file")
     try:
-        report = api.submit_image(raw, s.reviewer)
+        report = await run_in_threadpool(api.submit_image, raw, s.reviewer)
     except HTTPException as ex:
         code = {413: "err_too_big", 415: "err_not_image"}.get(ex.status_code, "err_failed")
         return _redirect(f"/app/check?e={code}")
@@ -204,15 +205,15 @@ def reports_page(request: Request, filter: str = "all", page: int = 1):
     flt = filter if filter in views.FILTERS else "all"
     page = max(1, page)
     t = translator(_lang(s.reviewer))
-    rows = [views.list_row(rid, sub, at, rep, t) for rid, sub, at, rep in api._reports_for_web(500, 0)]
-    rows = [r for r in rows if views.keep(r, flt)]
+    rows = (views.list_row(rid, sub, at, rep, t) for rid, sub, at, rep in api._reports_for_web())
+    rows = list(islice((r for r in rows if views.keep(r, flt)), page * PAGE + 1))   # one extra: is there more?
     shown = rows[: page * PAGE]
     return _page(request, "reports.html", s, rows=shown, filter=flt, filters=list(views.FILTERS),
                  more=len(rows) > len(shown), next_page=page + 1)
 
 
 @router.get("/reports/{rid}", response_class=HTMLResponse)
-def report_page(request: Request, rid: str, e: str = "", m: str = ""):
+def report_page(request: Request, rid: str, c: str = "", e: str = "", m: str = ""):
     s = _session(request)
     if not s:
         return _to_login(request)
@@ -220,7 +221,8 @@ def report_page(request: Request, rid: str, e: str = "", m: str = ""):
     if row is None:
         return _page(request, "missing.html", s, status=404)
     submitter, created_at, report = row
-    view = views.report_view(rid.strip(), report, submitter, s.reviewer, translator(_lang(s.reviewer)))
+    open_n = int(c) if c.isascii() and c.isdigit() and len(c) < 3 else None
+    view = views.report_view(rid.strip(), report, submitter, s.reviewer, translator(_lang(s.reviewer)), open_n)
     upload_ok = view["kind"] == "image" and view["is_owner"] and api._upload_path(rid.strip()) is not None
     return _page(request, "report.html", s, r=view, created=views.nice_time(created_at),
                  upload_ok=upload_ok, error=e, message=m)

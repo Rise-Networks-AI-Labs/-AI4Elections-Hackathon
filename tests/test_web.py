@@ -1,12 +1,15 @@
 """Web review screen routes (/app). Synthetic scenes and temp folders only."""
 from __future__ import annotations
 
+import asyncio
 import html
 import importlib
+import json
 import re
 import sqlite3
 
 import cv2
+import numpy as np
 import pytest
 from fastapi.testclient import TestClient
 
@@ -234,3 +237,86 @@ def test_security_headers_and_static(web):
     assert r.headers["referrer-policy"] == "no-referrer"
     assert c.get("/app/static/app.css").status_code == 200
     assert c.get("/app/static/app.js").status_code == 200
+
+
+# ---------- candidates, waiting list, caching ----------
+
+def _two_candidates(mod, rid: str) -> list[int]:
+    """Make the second candidate of a stored report a possible match, so there is a choice to make."""
+    rep = json.loads(mod.db.execute("SELECT report FROM reports WHERE id=?", (rid,)).fetchone()[0])
+    rep["candidates"][1]["label"] = "possible"
+    mod.db.execute("UPDATE reports SET report=? WHERE id=?", (json.dumps(rep), rid))
+    mod.db.commit()
+    return [c["item_id"] for c in rep["candidates"]]
+
+
+def test_any_close_candidate_can_be_opened_and_confirmed(web):
+    mod, images = web
+    c = _client(mod, "key-a")
+    rid = _submit_photo(c, cv2.imread(str(images / "a001.png")))
+    ids = _two_candidates(mod, rid)
+    page = c.get(f"/app/reports/{rid}").text
+    assert "Confirm candidate 1" in page and f"/app/reports/{rid}?c=2#ev-h" in page
+    assert f"/app/reports/{rid}?c=3" not in page                       # not_found rows don't open
+    page = c.get(f"/app/reports/{rid}?c=2").text
+    assert "Confirm candidate 2" in page and f'name="item_id" value="{ids[1]}"' in page
+    for bad in ("3", "99", "0", "x", "-1", "²"):
+        assert "Confirm candidate 1" in c.get(f"/app/reports/{rid}", params={"c": bad}).text
+    c.post(f"/app/reports/{rid}/decide", data={"csrf": _csrf(c), "decision": "confirm", "item_id": str(ids[1])})
+    page = c.get(f"/app/reports/{rid}").text
+    assert "Confirmed by amina: candidate 2." in page
+    assert f"/app/media/thumb/{ids[1]}" in page                        # opens on the confirmed one
+
+
+def test_not_found_report_does_not_wait_for_a_decision(web):
+    mod, _ = web
+    c = _client(mod, "key-a")
+    rid = _submit_photo(c, np.full((300, 400, 3), 127, np.uint8))
+    page = c.get(f"/app/reports/{rid}").text
+    assert "Not found in archive of 6 items. This does not mean the item is new or authentic." in page
+    assert "Confirm candidate" not in page
+    assert f"/app/reports/{rid}" not in c.get("/app/reports?filter=open").text
+    row = c.get("/app/reports").text
+    assert f"/app/reports/{rid}" in row and "status-none" in row
+
+
+def test_old_reports_stay_reachable(web):
+    mod, _ = web
+    rep = json.dumps({"label": "strong", "candidates": [{"meta": {}}], "status": "unconfirmed"})
+    done = json.dumps({"label": "strong", "candidates": [{"meta": {}}], "status": "rejected", "decided_by": "amina"})
+    mod.db.execute("INSERT INTO reports VALUES ('oldest', 'amina', '2026-01-01T00:00:00+00:00', ?)", (done,))
+    mod.db.executemany("INSERT INTO reports VALUES (?, 'bayo', ?, ?)",
+                       [(f"r{i}", f"2026-02-01T00:{i // 60:02}:{i % 60:02}+00:00", rep) for i in range(620)])
+    mod.db.commit()
+    c = _client(mod, "key-a")
+    assert "/app/reports/oldest" in c.get("/app/reports?filter=rejected").text
+    assert "/app/reports/oldest" in c.get("/app/check").text           # own recent checks
+    page = c.get("/app/reports").text
+    assert page.count('class="t-when"') == 20 and "page=2" in page
+
+
+def test_images_may_be_cached_privately_but_pages_may_not(web):
+    mod, _ = web
+    c = _client(mod, "key-a")
+    assert c.get("/app/media/thumb/1").headers["cache-control"] == "private, max-age=3600"
+    assert c.get("/app/check").headers["cache-control"] == "no-store"
+    assert _client(mod).get("/app/media/thumb/1").status_code == 401
+
+
+def test_search_runs_outside_the_event_loop(web, monkeypatch):
+    mod, images = web
+    loops, real = [], mod.match
+
+    def spy(*a, **kw):
+        try:
+            loops.append(asyncio.get_running_loop())
+        except RuntimeError:
+            loops.append(None)
+        return real(*a, **kw)
+
+    monkeypatch.setattr(mod, "match", spy)
+    img = cv2.imread(str(images / "a001.png"))
+    c = _client(mod, "key-a")
+    _submit_photo(c, img)
+    c.post("/submit", headers={"X-API-Key": "key-a"}, files={"file": ("q.png", _png(img), "image/png")})
+    assert loops == [None, None]
