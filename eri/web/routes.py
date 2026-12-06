@@ -1,4 +1,4 @@
-"""Routes for the web review screen, under /app. Installed into the API app by eri.api.main.
+"""Routes for the landing page (/) and the web review screen (/app). Installed into the API app by eri.api.main.
 
 Every page works without JavaScript. The API key is only typed on the sign-in page; after that a signed,
 HttpOnly, SameSite=Strict cookie names the reviewer (eri.web.session). Every POST carries a CSRF token.
@@ -24,6 +24,7 @@ from eri.api import main as api
 
 from . import views
 from .i18n import LANGS, strings, translator
+from .landing import CASES
 from .session import COOKIE, MAX_AGE, Session, Signer, csrf_ok
 
 log = logging.getLogger("eri.web")
@@ -37,6 +38,7 @@ CSP = ("default-src 'self'; img-src 'self' data: blob:; script-src 'self'; style
 env = Environment(loader=FileSystemLoader(HERE / "templates"), autoescape=select_autoescape(["html"]),
                   trim_blocks=True, lstrip_blocks=True)
 router = APIRouter(prefix="/app", include_in_schema=False)
+landing_router = APIRouter(include_in_schema=False)
 
 
 # ---------- setup ----------
@@ -50,11 +52,12 @@ def install(app: FastAPI) -> None:
     app.state.web_fonts = any((STATIC / "fonts").glob("*.woff2"))
     app.mount("/app/static", StaticFiles(directory=STATIC), name="app-static")
     app.include_router(router)
+    app.include_router(landing_router)
 
     @app.middleware("http")
     async def security_headers(request: Request, call_next):
         response = await call_next(request)
-        if request.url.path.startswith("/app"):
+        if request.url.path == "/" or request.url.path.startswith("/app"):
             response.headers["Content-Security-Policy"] = CSP
             response.headers["Referrer-Policy"] = "no-referrer"
             response.headers["X-Content-Type-Options"] = "nosniff"
@@ -107,6 +110,15 @@ def _redirect(url: str) -> RedirectResponse:
 def _own_recent(who: str, n: int = 3) -> list[dict]:
     t = translator(_lang(who))
     return [views.list_row(rid, sub, at, rep, t) for rid, sub, at, rep in islice(api._reports_for_web(who), n)]
+
+
+# ---------- landing page ----------
+
+@landing_router.get("/", response_class=HTMLResponse)
+def landing(request: Request):
+    """The public page. It reads nothing from the archive and takes no uploads: its demo runs in the browser."""
+    return HTMLResponse(env.get_template("landing.html").render(
+        t=translator("en"), fonts=request.app.state.web_fonts, cases=CASES, note=views.NOTE))
 
 
 # ---------- sign in ----------

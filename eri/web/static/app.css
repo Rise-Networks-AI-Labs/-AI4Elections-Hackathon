@@ -127,6 +127,7 @@ label { font-weight: 600; font-size: 15px; }
 .drop-rules { color: var(--mute); font-size: 14px; }
 .drop-preview img { max-height: 360px; width: auto; border-radius: var(--r-md); box-shadow: 0 18px 40px -24px rgba(20,20,60,.5); }
 .camera { display: none; }
+.drop-form noscript .btn { margin-top: 16px; }
 .text-form { display: grid; gap: 10px; max-width: 720px; }
 .text-form .btn { justify-self: start; margin-top: 6px; }
 .hint { color: var(--mute); font-size: 14px; }
@@ -225,8 +226,8 @@ label { font-weight: 600; font-size: 15px; }
 .t-when { grid-column: 1; font-weight: 600; }
 .t-when a { text-decoration: none; }
 .t-when a:hover { text-decoration: underline; }
-.t-result { grid-column: 2; grid-row: 1; display: flex; gap: 8px; align-items: center; justify-content: flex-end; }
-.t-kind { color: var(--mute); font-size: 13px; }
+.t-result { grid-column: 2; grid-row: 1; text-align: right; }
+.t-kind { color: var(--mute); font-size: 13px; margin-left: 8px; }
 .t-item { grid-column: 1 / -1; }
 .t-status, .t-sender { color: var(--mute); font-size: 14px; }
 .status-unconfirmed { color: var(--warn-ink); font-weight: 600; }
@@ -275,7 +276,9 @@ legend { font-weight: 600; margin-bottom: 6px; }
   .table tr { display: table-row; }
   .table th { text-align: left; font-size: 13px; font-weight: 600; color: var(--mute); padding: 0 16px 10px 0; border-bottom: 1px solid var(--line); }
   .table td { display: table-cell; padding: 16px 16px 16px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
-  .t-result { flex-direction: column; align-items: flex-start; }
+  .t-result { text-align: left; }
+  .t-kind { display: block; margin: 6px 0 0; }
+  .table th, .t-when { white-space: nowrap; }
 }
 @media (min-width: 1024px) {
   .drop { padding: 64px 32px; }

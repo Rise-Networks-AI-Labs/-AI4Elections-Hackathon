@@ -1,15 +1,14 @@
 # Fonts
 
-The review screen uses **Be Vietnam Pro** (SIL Open Font License 1.1), the same family as the landing page.
-It is self-hosted because the Content-Security-Policy allows no font CDN.
+**Be Vietnam Pro** (SIL Open Font License 1.1, `OFL.txt`), used by the landing page and the review screen. It is
+self-hosted because the Content-Security-Policy allows no font CDN.
 
-To enable it, put these four files in this folder (from Google Fonts or the
-[google/fonts repository](https://github.com/google/fonts/tree/main/ofl/bevietnampro), converted to WOFF2),
-plus the licence as `OFL.txt`:
+Source: [google/fonts, ofl/bevietnampro](https://github.com/google/fonts/tree/main/ofl/bevietnampro). Each TTF was
+trimmed and converted with fonttools, keeping Latin, the combining marks Yoruba needs, ₦, arrows and punctuation:
 
-- `BeVietnamPro-Regular.woff2`
-- `BeVietnamPro-Medium.woff2`
-- `BeVietnamPro-SemiBold.woff2`
-- `BeVietnamPro-Bold.woff2`
+```
+pyftsubset BeVietnamPro-Bold.ttf --flavor=woff2 --layout-features='*' \
+  --unicodes="U+0020-024F,U+0300-0304,U+0323,U+1E00-1EFF,U+2010-2026,U+2039-203A,U+20A6,U+2190-2193,U+2212,U+2713"
+```
 
-Without them, pages fall back to the system font. The app only links `fonts.css` when the files exist.
+Without the files, pages fall back to the system font: the app only links `fonts.css` when they exist.

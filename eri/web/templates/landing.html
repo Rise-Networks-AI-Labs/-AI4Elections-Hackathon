@@ -1,0 +1,231 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ẹ̀rí: evidence for fact-checkers</title>
+<meta name="description" content="Ẹ̀rí helps Nigerian fact-checkers find where a viral election image appeared before. It shows evidence. A person decides.">
+{% if fonts %}<link rel="stylesheet" href="/app/static/fonts.css">{% endif %}
+<link rel="stylesheet" href="/app/static/landing.css">
+<script src="/app/static/landing.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#top">Skip to content</a>
+<header class="top">
+ <nav class="nav" aria-label="Main">
+  <a class="brand" href="/">Ẹ̀rí</a>
+  <div class="links">
+   <a href="#story">How it works</a>
+   <a href="#try" class="needs-js">Try it</a>
+   <a href="#inside">Features</a>
+   <a href="#cases">Cases</a>
+   <a href="#faq">Questions</a>
+  </div>
+  <a class="btn dark sm" href="/app">Sign in</a>
+ </nav>
+</header>
+
+<main id="top">
+<section class="hero" aria-labelledby="h1">
+ <div class="copy">
+  <span class="eyebrow">For Nigerian fact-checkers</span>
+  <h1 id="h1">Every viral image has a past.</h1>
+  <p class="sub">Ẹ̀rí searches published fact-checks for it in seconds, even after cropping and captioning. You give the verdict.</p>
+  <div class="ctas">
+   <a class="btn acc" href="/app">Sign in to check</a>
+   <a class="btn ghost needs-js" href="#try">Try the demo</a>
+  </div>
+ </div>
+ <div class="pile needs-js" id="pile"></div>
+ <p class="hint needs-js">Tap a picture to see its sample record. Every picture here is drawn by code.</p>
+</section>
+
+<section class="story" id="story" aria-labelledby="story-h">
+ <div class="stick">
+  <div class="wrap">
+   <div class="txt">
+    <h2 id="story-h">One photo. Five seconds of scrolling.</h2>
+    <ol class="beats" id="beats">
+     <li class="on">It lands in the group chat.<small>Cropped, flipped, captioned and forwarded.</small></li>
+     <li>Ẹ̀rí looks past the caption.<small>It compares the picture underneath the added text.</small></li>
+     <li>It checks the flip and the turn.<small>Mirrored copies and small rotations are searched too.</small></li>
+     <li>It finds the frame it was cut from.<small>Searched across an archive of published fact-checks.</small></li>
+     <li>Here's the source and the date.<small>The evidence is in. The verdict is yours.</small></li>
+    </ol>
+   </div>
+   <div class="sfig needs-js">
+    <canvas id="storyCv" width="1280" height="840" role="img" aria-label="An altered copy of a drawn picture of smoke on a road is undone step by step until the full original appears, with the matching region marked in yellow."></canvas>
+    <div class="stamp" id="stamp"><small>First published</small><b>3 Feb 2019</b><small>Sample record S-03</small></div>
+    <div class="sbar" aria-hidden="true"><i id="sbar"></i></div>
+   </div>
+  </div>
+ </div>
+</section>
+
+<section class="sec try needs-js" id="try" aria-labelledby="try-h">
+ <div class="wrap">
+  <div class="title">
+   <h2 id="try-h">Disguise a photo.</h2>
+   <p>Pick a picture, drag the frame to crop it, add a disguise. See if the demo still finds the original.</p>
+  </div>
+  <div class="pick" id="pick" role="radiogroup" aria-label="Choose a picture to disguise"></div>
+  <div class="lab" id="lab">
+   <div class="left">
+    <div class="stage" id="stage">
+     <img id="stageImg" alt="">
+     <div class="frame" id="frame" tabindex="0" role="group" aria-label="Crop frame. Drag to move, drag a corner to resize. Arrow keys move it, Shift and arrow keys resize it.">
+      <span class="h" data-h="nw"></span><span class="h" data-h="ne"></span><span class="h" data-h="sw"></span><span class="h" data-h="se"></span>
+     </div>
+     <div class="over"><div><strong>Checking your own photo.</strong><br><button class="btn dark sm" type="button" id="back">Back to the samples</button></div></div>
+    </div>
+    <div class="chips" role="group" aria-label="Disguises">
+     <button class="chip" type="button" data-k="flip" aria-pressed="false">Flip</button>
+     <button class="chip" type="button" data-k="turn" aria-pressed="false">Turn</button>
+     <button class="chip" type="button" data-k="cap" aria-pressed="true">Caption</button>
+     <button class="chip" type="button" data-k="comp" aria-pressed="true">WhatsApp blur</button>
+     <button class="chip" type="button" data-k="shot" aria-pressed="false">Screenshot</button>
+     <input class="vh" type="file" id="file" accept="image/jpeg,image/png,image/webp,image/gif">
+     <label class="chip up" for="file">Use your own photo</label>
+    </div>
+    <p class="err" id="upErr" role="alert"></p>
+   </div>
+   <div class="right">
+    <div class="panel">
+     <div class="lbl"><span id="copyLbl">Your altered copy</span><span id="copyNote">as it would be forwarded</span></div>
+     <canvas class="copyc" id="dCopy" width="480" height="300" role="img" aria-label="The copy being searched for"></canvas>
+    </div>
+    <div class="panel found">
+     <div class="prog" aria-hidden="true"><i id="dProg"></i></div>
+     <div aria-live="polite">
+      <span class="badge b-wait" id="dBadge">Searching</span>
+      <h3 id="dTitle">Looking…</h3>
+      <p class="meta" id="dMeta">Comparing with the demo archive.</p>
+     </div>
+     <canvas id="dOrig" width="640" height="420" role="img" aria-label="Closest sample picture, with the matching region marked when there is one"></canvas>
+     <div class="tags" id="dTags"></div>
+     <p class="tech" id="dTech"></p>
+    </div>
+   </div>
+  </div>
+  <p class="fineprint">A simplified matcher running in your browser on six drawn pictures with sample records. Nothing is uploaded. Fact-checkers <a href="/app">sign in</a> to search the real archive.</p>
+ </div>
+</section>
+
+<section class="sec inside" id="inside" aria-labelledby="in-h">
+ <div class="wrap">
+  <div class="title rv">
+   <h2 id="in-h">Small tool. Serious memory.</h2>
+   <p>Send a photo or a caption. Get evidence you can check yourself.</p>
+  </div>
+  <div class="bento">
+   <article class="tile t-photo rv" id="tPhoto">
+    <span class="kick">Photos</span>
+    <h3>Every picture gets a fingerprint.</h3>
+    <p>Built to hold up under crops, captions, compression and flips. This is the grid of light and shade the demo above compares.</p>
+    <div class="fp needs-js"><img id="fpImg" alt="Drawn picture of smoke on a road"><span class="arr" aria-hidden="true">→</span><canvas id="fpCv" width="680" height="446" role="img" aria-label="The same picture reduced to a 17 by 17 grid of brightness"></canvas></div>
+   </article>
+   <article class="tile t-side rv" id="tSide">
+    <span class="kick">Side by side</span>
+    <h3>Point by point.</h3>
+    <p>Number 2 on the copy sits on the same spot as number 2 on the original.</p>
+    <div class="duo needs-js">
+     <figure><canvas id="duoA" width="480" height="315" role="img" aria-label="Cropped copy with four numbered points"></canvas><figcaption>Your copy</figcaption></figure>
+     <figure><canvas id="duoB" width="480" height="315" role="img" aria-label="Original with the same four numbered points"></canvas><figcaption>Archive image</figcaption></figure>
+    </div>
+   </article>
+   <article class="tile t-claim rv">
+    <span class="kick">Captions and claims</span>
+    <h3>English, Pidgin or a mix.</h3>
+    <p>Paste a forwarded message to see which known claims it resembles.</p>
+    <div class="mini">
+     <div><small>You paste</small><span lang="pcm">Dem don move voting for Delta LGA-1 go next week, share am make people know.</span></div>
+     <div class="d"><small>Known claim F06</small><span>Voting has been moved to next week in Delta LGA-1, share to warn others.</span></div>
+    </div>
+    <p class="src">Made-up claims from the organisers' synthetic set.</p>
+   </article>
+   <article class="tile t-chat rv" id="tChat">
+    <span class="kick">Telegram</span>
+    <h3>Forward it. Get evidence back.</h3>
+    <div class="bubbles needs-js" aria-hidden="true">
+     <div class="bb me"><canvas id="chatCv" width="480" height="300"></canvas></div>
+     <div class="typing"><i></i><i></i><i></i></div>
+     <div class="bb bot"><b>Strong match.</b> Seen before: sample record, 3 Feb 2019.</div>
+    </div>
+   </article>
+   <article class="tile t-24 rv" id="t24">
+    <span class="kick">Privacy</span>
+    <h3>Then it's gone.</h3>
+    <p>Uploads are deleted after a day unless a reviewer saves one.</p>
+    <div class="big24"><span id="n24">24</span><small>hours</small></div>
+   </article>
+   <div class="tile t-say rv"><h3>Ẹ̀rí gives the evidence. <span>You give the verdict.</span></h3></div>
+  </div>
+ </div>
+</section>
+
+<section class="sec cases" id="cases" aria-labelledby="cases-h">
+ <div class="title wrap rv">
+  <h2 id="cases-h">The same pictures keep coming back.</h2>
+  <p>Published by Nigerian fact-checkers, each traced by hand.</p>
+ </div>
+ <div class="track" id="track" tabindex="0" role="region" aria-label="Cases, scroll sideways">
+  {% for c in cases %}
+  <article class="case">
+   <span class="el">{{ c.election }}</span>
+   <p class="cl"><small>Shared as</small>{{ c.shared }}</p>
+   <p class="ac"><small>What {{ c.outlet }} reported</small>{{ c.reported }}</p>
+   <a class="by" href="{{ c.url }}" target="_blank" rel="noopener noreferrer">Read it at {{ c.outlet }}</a>
+  </article>
+  {% endfor %}
+ </div>
+ <div class="carnav needs-js"><button type="button" id="prev" aria-label="Previous case">←</button><button type="button" id="next" aria-label="Next case">→</button></div>
+</section>
+
+<section class="sec" aria-labelledby="who-h">
+ <div class="wrap">
+  <div class="title rv"><h2 id="who-h">Made for the people who check.</h2></div>
+  <div class="who rv">
+   <div class="y"><i aria-hidden="true">✓</i><b>Fact-checkers</b><span>Nigerian fact-checking desks, especially on election day. Sign in with a reviewer key.</span></div>
+   <div class="m"><i aria-hidden="true">…</i><b>Newsroom desks</b><span>Later, after a partner agreement.</span></div>
+   <div class="n"><i aria-hidden="true">–</i><b>The public</b><span>Not direct users. This page and its demo are open to everyone.</span></div>
+   <div class="n"><i aria-hidden="true">–</i><b>Parties, campaigns, INEC</b><span>Not users. No access.</span></div>
+  </div>
+ </div>
+</section>
+
+<section class="sec faq" id="faq" aria-labelledby="faq-h">
+ <div class="wrap">
+  <div class="title rv"><h2 id="faq-h">Questions.</h2></div>
+  <div class="qa">
+   <details><summary>Does Ẹ̀rí judge an image for me?</summary><p>No. It shows where a similar image appeared before, with the source, the date and each matching signal on its own. A named reviewer confirms or rejects the match, and any verdict is yours.</p></details>
+   <details><summary>What if it finds nothing?</summary><p>The report says “Not found in archive of N items”, with the real number. This does not mean the item is new or authentic. Ẹ̀rí only knows images from fact-checks it has collected.</p></details>
+   <details><summary>What can I send it?</summary><p>Photos, and captions or claims in English, Pidgin or a mix. Use the web app or the Telegram bot. Video is not built yet.</p></details>
+   <details><summary>Who can use it?</summary><p>Fact-checkers with a reviewer key from the team. Newsroom desks may follow through partner agreements.</p></details>
+   <details><summary>Is the demo on this page the real Ẹ̀rí?</summary><p>No. The demo is a simplified fingerprint matcher running in your browser on six drawn pictures. The signed-in tool compares fingerprints, then matches distinctive points and checks that they line up, over images from published fact-checks.</p></details>
+   <details><summary>Does it recognise faces or read private chats?</summary><p>No. It does no face recognition, watches no groups and sees only what a reviewer sends it.</p></details>
+  </div>
+ </div>
+</section>
+
+<section class="sec cta" aria-labelledby="cta-h">
+ <div class="wrap rv">
+  <h2 id="cta-h">Got something to check?</h2>
+  <p>Ẹ̀rí is a prototype for the #AI4Elections Hackathon 2026. Demo Day is 15–16 December.</p>
+  <div class="ctas">
+   <a class="btn dark" href="/app">Sign in</a>
+   <a class="btn ghost needs-js" href="#try">Back to the demo</a>
+  </div>
+  <p class="contact">Run a fact-check desk? Find the team at Demo Day.</p>
+ </div>
+</section>
+</main>
+
+<footer>
+ <div class="wrap">
+  <span><b>Ẹ̀rí</b>Yoruba for “evidence”.</span>
+  <span class="note">{{ note }}</span>
+  <span>{{ t('footer') }} Pictures on this page are drawn by code; their records are samples.</span>
+ </div>
+</footer>
+</body>
+</html>
