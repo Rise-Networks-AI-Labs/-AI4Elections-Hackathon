@@ -190,7 +190,7 @@ copies are never published.
   for all submitted work. The claim evaluation set (English rewordings, Nigerian Pidgin and mixed drafts, unseen
   claims) was drafted with Claude; the Pidgin and mixed drafts were reviewed by Ogundokun EL Mustapha Abimbola (Team Ẹ̀rí) on 4 Dec 2026 before any number
   was reported. The Telegram bot's Pidgin reply strings were also drafted with Claude and reviewed by the same
-  team member on 5 Dec 2026. The web review screen, the landing page and their tests were written with Claude;
+  team member on 5 Dec 2026. The web review screen, the landing page (including choosing and cropping its demo photos) and their tests were written with Claude;
   the Pidgin screen and landing page strings are drafts awaiting native-speaker review. `[fill in: any other AI tools used]`
 
 ## Maintenance

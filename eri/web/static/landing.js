@@ -1,11 +1,12 @@
-/* Ẹ̀rí landing page: drawn pictures, the scroll story and the "Disguise a photo" demo. Everything runs in the
+/* Ẹ̀rí landing page: the demo photos (listed in eri/web/landing.py), the scroll story and the "Disguise a photo" demo. Everything runs in the
    browser; nothing is uploaded. This is a simplified matcher, not the one in eri/matcher. The page's
    Content-Security-Policy forbids inline styles, so positions are set through the DOM. */
-(() => {
+(async () => {
 "use strict";
 document.documentElement.classList.add("js");
 /* texts in the page's language (eri/web/i18n/landing): tr("comparing", {n: 6}) */
 const STR = JSON.parse(document.body.dataset.strings);
+const PHOTOS = JSON.parse(document.body.dataset.photos);
 const tr = (k, v = {}) => STR[k].replace(/\{(\w+)\}/g, (_, x) => v[x]);
 const esc = s => String(s).replace(/[&<>"']/g, ch => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
 const $ = id => document.getElementById(id);
@@ -61,7 +62,7 @@ const SCENES = [
    for (let i = 11; i >= 0; i--) person(c, 300 + i * 26, 380 - i * 8, 25 - i * 1.15, r);
    tree(c, 604, 330, 112, r);
   }},
- {id:"S-02", name: tr("s2_name"), seed:23, first:"20 Nov 2021", found: tr("s2_found"), shared:"Later shared as “results being changed tonight”.",
+ {id:"S-02", name: tr("s2_name"), seed:23, first:"20 Nov 2021", found: tr("s2_found"), shared:"Later shared as “polling unit shut down before noon”.",
   draw(c, r) {
    R(c, 0, 0, W, 250, lin(c, 0, 0, 0, 250, ["#d8ccb1","#c3b48d"]));
    R(c, 0, 250, W, H - 250, lin(c, 0, 250, 0, H, ["#8b6e4c","#5a4530"]));
@@ -91,7 +92,7 @@ const SCENES = [
    const crowd = []; for (let i = 0; i < 28; i++) crowd.push([90 + r() * 460, 258 + r() * 100]);
    crowd.sort((a, b) => a[1] - b[1]).forEach(p => person(c, p[0], p[1], 7 + (p[1] - 250) * .17, r));
   }},
- {id:"S-04", name: tr("s4_name"), seed:41, first:"22 Sep 2020", found: tr("s4_found"), shared:"Later shared as “ballot boxes being carried away”.",
+ {id:"S-04", name: tr("s4_name"), seed:41, first:"22 Sep 2020", found: tr("s4_found"), shared:"Later shared as “ballot box snatched this afternoon”.",
   draw(c, r) {
    R(c, 0, 0, W, 300, lin(c, 0, 0, 0, 300, ["#6fb0df","#d4e9f3"]));
    for (const [cx, cy] of [[110, 70], [420, 50], [560, 110]]) for (let i = 0; i < 6; i++) circ(c, cx + (i - 3) * 18, cy + (r() - .5) * 14, 18 + r() * 12, "rgba(255,255,255,.92)");
@@ -107,7 +108,7 @@ const SCENES = [
    for (const x of [222, 418]) { circ(c, x, 314, 24, "#1b1b1b"); circ(c, x, 314, 10, "#9a9a9a"); }
    person(c, 118, 352, 22, r); person(c, 528, 350, 22, r); person(c, 566, 356, 21, r);
   }},
- {id:"S-05", name: tr("s5_name"), seed:53, first:"9 Jun 2018", found: tr("s5_found"), shared:"Later shared as “vote-buying before the poll”.",
+ {id:"S-05", name: tr("s5_name"), seed:53, first:"9 Jun 2018", found: tr("s5_found"), shared:"Later shared as “voting started before the official time”.",
   draw(c, r) {
    R(c, 0, 0, W, 200, lin(c, 0, 0, 0, 200, ["#e9cf9f","#f6e8cf"]));
    for (let i = 0; i < 5; i++) { const x = i * 135 - 10; R(c, x + 6, 120, 120, 140, "#3a2c22"); for (let j = 0; j < 8; j++) R(c, x + 14 + j * 13, 180 + (j % 3) * 18, 10, 12, pick(r, ["#e5b432","#c0392b","#3c9a5f","#f1efe8"])); poly(c, [x - 6, 124, x + 138, 124, x + 126, 96, x + 6, 96], i % 2 ? "#9ea4a8" : "#a55a3a"); R(c, x + 4, 120, 5, 140, "#6b5a48"); R(c, x + 122, 120, 5, 140, "#6b5a48"); }
@@ -120,7 +121,7 @@ const SCENES = [
    const sack = (x, y, st) => { rr(c, x, y, 74, 48, 16, "#efe7d4"); rr(c, x + 44, y, 30, 48, 14, "rgba(0,0,0,.08)"); R(c, x + 10, y + 18, 54, 6, st); R(c, x + 18, y + 30, 38, 4, st); };
    for (const [ox, st] of [[20, "#c0392b"], [410, "#2e86ab"]]) { for (let k = 0; k < 3; k++) sack(ox + k * 70, 370, st); for (let k = 0; k < 2; k++) sack(ox + 35 + k * 70, 326, st); sack(ox + 70, 282, st); }
   }},
- {id:"S-06", name: tr("s6_name"), seed:67, first:"11 Mar 2023", found: tr("s6_found"), shared:"Later shared as “winner celebrates before results are announced”.",
+ {id:"S-06", name: tr("s6_name"), seed:67, first:"11 Mar 2023", found: tr("s6_found"), shared:"Later shared as “ballot boxes left unguarded tonight”.",
   draw(c, r) {
    R(c, 0, 0, W, H, lin(c, 0, 0, 0, H, ["#04061a","#1b1642"]));
    for (let i = 0; i < 46; i++) circ(c, r() * W, r() * 230, 3 + r() * 12, `hsla(${200 + r() * 140 | 0},80%,70%,${.12 + r() * .2})`);
@@ -264,6 +265,12 @@ const level = d => d <= T1 ? "strong" : d <= T2 ? "possible" : "none";
 
 /* ---------- altered copies: every one is stamped TEST SAMPLE (AGENTS.md rule 10) ---------- */
 function stampTest(c, w, h, px, right) { c.save(); c.font = `700 ${px}px system-ui,sans-serif`; const tw = c.measureText("TEST SAMPLE").width; const x = right ? w - tw - px * 5 : 0; R(c, x, h - px * 1.6, tw + px, px * 1.6, "rgba(255,255,255,.85)"); c.fillStyle = "#1d1d1f"; c.fillText("TEST SAMPLE", x + px / 2, h - px * .45); c.restore(); }
+/* altered copies of real photos say more, so a screenshot of the demo can't pass as news */
+function stampSample(c, top) {
+ c.save(); c.font = "700 15px 'Be Vietnam Pro',system-ui,sans-serif";
+ const t = "TEST SAMPLE · NOT REAL NEWS", tw = c.measureText(t).width;
+ rr(c, 8, top + 8, tw + 14, 24, 5, "rgba(0,0,0,.75)"); c.fillStyle = "#fff"; c.fillText(t, 15, top + 25); c.restore();
+}
 function wrap(c, text, maxW) { const words = text.split(/\s+/), lines = []; let ln = ""; for (const w of words) { const t = ln ? ln + " " + w : w; if (c.measureText(t).width > maxW && ln) { lines.push(ln); ln = w; } else ln = t; } if (ln) lines.push(ln); return lines; }
 function makeCopy(src, o) {
  const sw = src.width, sh = src.height;
@@ -275,12 +282,13 @@ function makeCopy(src, o) {
  const a = o.rot * Math.PI / 180, co = Math.abs(Math.cos(a)), si = Math.abs(Math.sin(a));
  const k = Math.max((outW * co + outH * si) / outW, (outW * si + outH * co) / outH);
  c.save(); c.translate(outW / 2, outH / 2); c.rotate(a); if (o.mirror) c.scale(-1, 1); const s = k * outW / cw; c.scale(s, s); c.drawImage(src, -cx, -cy); c.restore();
+ let top = 0;
  if (o.caption && o.text.trim()) {
   c.font = "700 22px 'Be Vietnam Pro',system-ui,sans-serif";
   const lines = wrap(c, o.text.trim(), outW - 28).slice(0, 2), bh = 16 + lines.length * 27;
-  R(c, 0, 0, outW, bh, "rgba(190,24,24,.94)"); c.fillStyle = "#fff"; lines.forEach((l, i) => c.fillText(l, 14, 33 + i * 27));
+  R(c, 0, 0, outW, bh, "rgba(190,24,24,.94)"); c.fillStyle = "#fff"; lines.forEach((l, i) => c.fillText(l, 14, 33 + i * 27)); top = bh;
  }
- stampTest(c, outW, outH, 18);
+ if (src.isPhoto) stampSample(c, top); else stampTest(c, outW, outH, 18);
  let out = img;
  if (o.bars) {
   const bar = Math.round(outH * .42); out = mk(outW, outH + bar * 2); const d = out.getContext("2d");
@@ -297,7 +305,30 @@ function quad(b) { const co = Math.cos(b.ang), si = Math.sin(b.ang), k = W / WOR
 const fmtMs = ms => ms < 1000 ? `${Math.round(ms)} ms` : `${(ms / 1000).toFixed(1)} s`;
 
 /* ---------- build archive ---------- */
-const ARCH = SCENES.map(s => { const cv = mk(W, H), c = cv.getContext("2d", {willReadFrequently: true}); s.draw(c, rng(s.seed)); grain(cv, rng(s.seed + 7), 14); return {...s, cv, T: integ(gray(cv, WORK)), url: cv.toDataURL("image/jpeg", .86)}; });
+async function loadPhoto(o) {
+ if (!o || !o.src) return null;
+ const im = new Image(); im.src = o.src;
+ try { await im.decode(); return im; } catch { console.warn(`Ẹ̀rí demo: couldn't load ${o.src}, using the drawn scene.`); return null; }
+}
+/* cover-fit to W x H; false if the browser won't let the page read the pixels back */
+function drawPhoto(c, im, o) {
+ const s = Math.max(W / im.naturalWidth, H / im.naturalHeight) * o.zoom, w = im.naturalWidth * s, h = im.naturalHeight * s;
+ c.imageSmoothingQuality = "high"; c.drawImage(im, (W - w) * o.fx, (H - h) * o.fy, w, h);
+ try { c.getImageData(0, 0, 1, 1); return true; } catch { console.warn("Ẹ̀rí demo: the browser won't let the page read its photos. Using the drawn scenes."); return false; }
+}
+const canvas = () => { const cv = mk(W, H); return [cv, cv.getContext("2d", {willReadFrequently: true})]; };
+const IMGS = await Promise.all(SCENES.map(s => loadPhoto(PHOTOS[s.id])));
+const ARCH = SCENES.map((s, i) => {
+ let [cv, c] = canvas();
+ const photo = !!IMGS[i] && drawPhoto(c, IMGS[i], PHOTOS[s.id]);
+ if (!photo) { [cv, c] = canvas(); s.draw(c, rng(s.seed)); grain(cv, rng(s.seed + 7), 14); }      // a tainted canvas can't be reused
+ cv.isPhoto = photo;
+ return {...s, cv, photo, T: integ(gray(cv, WORK)), url: cv.toDataURL("image/jpeg", .86)};
+});
+{
+ const n = ARCH.filter(A => A.photo).length;
+ if (n < ARCH.length) for (const id of ["demoNote", "faqPhotos"]) $(id).textContent = tr("mix", {photos: n, drawn: ARCH.length - n});
+}
 const BADGE = {strong: tr("label_strong"), possible: tr("label_possible"), none: tr("label_not_found")};
 const TITLE = {strong: tr("seen"), possible: tr("maybe_seen"), none: tr("not_found", {n: ARCH.length})};
 const NOT_FOUND = tr("not_found_rider");
@@ -321,9 +352,9 @@ const captionOf = A => { const m = /“(.+?)”/.exec(A.shared); const s = m ? m
 /* ---------- hero pile ---------- */
 const PILE = [
  {src: 2, square: true, crop: .2, px: .75, py: .3, rot: 3, mirror: true, r: "-9deg", y: "40px"},
- {src: 4, square: true, crop: .15, px: .2, py: .8, rot: -2, mirror: false, r: "-3deg", y: "0px"},
+ {src: 0, square: true, crop: .1, px: .5, py: .4, rot: -2, mirror: false, r: "-3deg", y: "0px"},
  {src: 3, square: true, crop: .2, px: .5, py: .55, rot: 2, mirror: true, r: "4deg", y: "18px"},
- {src: 5, square: true, crop: .2, px: .5, py: .7, rot: -3, mirror: false, r: "10deg", y: "56px"}
+ {src: 1, square: true, crop: .1, px: .7, py: .7, rot: -3, mirror: false, r: "10deg", y: "56px"}
 ];
 $("pile").innerHTML = PILE.map((p, i) => { const A = ARCH[p.src]; return `<button class="vc" type="button" aria-pressed="false" aria-label="${esc(tr("card_alt", {caption: captionOf(A)}))}"><span class="in"><span class="f front"><canvas width="480" height="480"></canvas><span class="cap"><b>“${esc(captionOf(A))}”</b>${esc(tr("forwarded"))}</span><span class="tap">${esc(tr("tap"))}</span></span><span class="f back"><canvas width="640" height="420"></canvas><span class="cap"><b>${esc(tr("first", {date: A.first}))}</b>${esc(A.found)}</span></span></span></button>`; }).join("");
 const cards = [...document.querySelectorAll(".vc")];
@@ -361,6 +392,7 @@ function drawStory(p) {
   sx.fillText("Polling unit attacked this morning.", 36, 56); sx.fillText("Share before they delete it", 36, 106); sx.restore();
   sx.save(); sx.globalAlpha = capA; sx.fillStyle = "rgba(255,255,255,.9)"; sx.beginPath(); sx.roundRect ? sx.roundRect(28, SH - 76, 300, 48, 24) : sx.rect(28, SH - 76, 300, 48); sx.fill();
   sx.fillStyle = "#1d1d1f"; sx.font = "italic 500 24px 'Be Vietnam Pro',system-ui,sans-serif"; sx.fillText("Forwarded copy", 52, SH - 44); sx.restore();
+  if (ARCH[2].photo) { sx.save(); sx.globalAlpha = capA; sx.translate(0, -(1 - capA) * bh); sx.scale(2, 2); stampSample(sx, bh / 2); sx.restore(); }
  }
  if (bx > 0 && storyBest) {
   const P = quad(storyBest).map(q => [q[0] * 2, q[1] * 2]);
@@ -467,7 +499,7 @@ document.addEventListener("paste", e => { const it = [...(e.clipboardData?.items
 function fingerprint() {
  const T = ARCH[2].T; grid(T, T.w / 2, T.h / 2, T.w, T.h, 0, false, N, GR);
  const vals = [...GR], cv = $("fpCv"), c = cv.getContext("2d"), cw = cv.width / N, ch = cv.height / N, order = vals.map((_, i) => i).sort(() => Math.random() - .5);
- $("fpImg").src = ARCH[2].url;
+ $("fpImg").src = ARCH[2].url; $("fpImg").alt = ARCH[2].name;
  const paint = n => { c.clearRect(0, 0, cv.width, cv.height); for (let k = 0; k < n; k++) { const i = order[k], v = vals[i] / 255; c.fillStyle = `rgba(255,255,255,${.12 + v * .88})`; c.beginPath(); c.roundRect ? c.roundRect((i % N) * cw + 2, Math.floor(i / N) * ch + 2, cw - 4, ch - 4, 5) : c.rect((i % N) * cw + 2, Math.floor(i / N) * ch + 2, cw - 4, ch - 4); c.fill(); } };
  return () => { if (RM) { paint(order.length); return; } const t0 = performance.now(); const step = now => { const t = Math.min(1, (now - t0) / 1400); paint(Math.round(order.length * t)); if (t < 1) requestAnimationFrame(step); }; requestAnimationFrame(step); };
 }
@@ -482,7 +514,7 @@ const onView = new IntersectionObserver(es => es.forEach(e => {
 
 /* side by side: the copy is a plain crop, so the same four spots can be marked on both pictures */
 function duo() {
- const src = ARCH[3].cv, crop = {x: 140, y: 150, w: 380, h: 380 * 315 / 480}, pts = [[178, 215], [462, 222], [222, 314], [418, 314]];
+ const src = ARCH[3].cv, crop = {x: 200, y: 80, w: 380, h: 380 * 315 / 480}, pts = [[264, 142], [517, 118], [352, 250], [485, 298]];
  const dot = (c, x, y, n) => { circ(c, x, y, 31, "#1d1d1f"); circ(c, x, y, 27, "#ffd84d"); c.fillStyle = "#1d1d1f"; c.font = "700 36px system-ui,sans-serif"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText(n, x, y + 1); };
  const draw = (id, r, stamp) => { const cv = $(id), c = cv.getContext("2d"), k = cv.width / r.w; c.drawImage(src, r.x, r.y, r.w, r.h, 0, 0, cv.width, cv.height); if (stamp) stampTest(c, cv.width, cv.height, 26); pts.forEach((p, i) => dot(c, (p[0] - r.x) * k, (p[1] - r.y) * k, i + 1)); };
  draw("duoA", crop, true); draw("duoB", {x: 0, y: 0, w: W, h: H}, false);

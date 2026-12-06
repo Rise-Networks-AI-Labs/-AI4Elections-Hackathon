@@ -11,7 +11,7 @@
 <script src="/app/static/language.js" defer></script>
 <script src="/app/static/landing.js" defer></script>
 </head>
-<body data-strings="{{ js|tojson|forceescape }}">
+<body data-strings="{{ js|tojson|forceescape }}" data-photos="{{ photos|tojson|forceescape }}">
 <a class="skip" href="#top">{{ t('skip') }}</a>
 <header class="top">
  <nav class="nav" aria-label="Main">
@@ -110,7 +110,7 @@
     </div>
    </div>
   </div>
-  <p class="fineprint">{{ t('fineprint') }}</p>
+  <p class="fineprint"><span id="demoNote">{{ t('demo_on') }}</span> {{ t('fineprint') }}</p>
  </div>
 </section>
 
@@ -125,7 +125,7 @@
     <span class="kick">{{ t('photo_kick') }}</span>
     <h3>{{ t('photo_title') }}</h3>
     <p>{{ t('photo_text') }}</p>
-    <div class="fp needs-js"><img id="fpImg" alt="{{ t('photo_alt') }}"><span class="arr" aria-hidden="true">→</span><canvas id="fpCv" width="680" height="446" role="img" aria-label="{{ t('photo_grid_alt') }}"></canvas></div>
+    <div class="fp needs-js"><img id="fpImg" alt="{{ t('js_s3_name') }}"><span class="arr" aria-hidden="true">→</span><canvas id="fpCv" width="680" height="446" role="img" aria-label="{{ t('photo_grid_alt') }}"></canvas></div>
    </article>
    <article class="tile t-side rv" id="tSide">
     <span class="kick">{{ t('side_kick') }}</span>
@@ -204,7 +204,7 @@
    <details><summary>{{ t('q2') }}</summary><p>{{ t('a2') }}</p></details>
    <details><summary>{{ t('q3') }}</summary><p>{{ t('a3') }}</p></details>
    <details><summary>{{ t('q4') }}</summary><p>{{ t('a4') }}</p></details>
-   <details><summary>{{ t('q5') }}</summary><p>{{ t('a5') }}</p></details>
+   <details><summary>{{ t('q5') }}</summary><p>{{ t('a5') }} <span id="faqPhotos">{{ t('demo_on') }}</span></p></details>
    <details><summary>{{ t('q6') }}</summary><p>{{ t('a6') }}</p></details>
   </div>
  </div>
@@ -228,6 +228,10 @@
   <span><b>Ẹ̀rí</b>{{ t('yoruba_for') }}</span>
   <span class="note">{{ note }}</span>
   <span>{{ t('footer') }} {{ t('footer_pictures') }}</span>
+  {% if credits %}
+  <span class="credits">{{ t('photos_by') }}
+   {% for p in credits %}<a href="{{ p.source }}" rel="noopener">{{ p.credit }}</a> (<a href="{{ p.licence_url }}" rel="license noopener">{{ p.licence }}</a>){{ '; ' if not loop.last else '. ' }}{% endfor %}{{ t('photos_cropped') }}</span>
+  {% endif %}
  </div>
 </footer>
 </body>

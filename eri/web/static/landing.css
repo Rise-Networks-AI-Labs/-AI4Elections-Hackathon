@@ -220,6 +220,8 @@ html:not(.js) .needs-js{display:none}
 footer{padding:32px 0 40px;color:var(--mut);font-size:14px}
 footer .wrap{display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px 32px}
 footer .note{color:var(--ink);font-weight:600}
+footer .credits{flex-basis:100%}
+footer .credits a{color:inherit;text-decoration:underline}
 footer b{color:var(--ink);font-size:18px;margin-right:8px}
 /* scroll-linked reveal, where the browser supports it */
 @supports (animation-timeline:view()){@media (prefers-reduced-motion:no-preference){
