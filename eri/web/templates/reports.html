@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block title %}{{ t('reports_title') }}{% endblock %}
+{% block main %}
+<section class="reports">
+ <h1>{{ t('reports_title') }}</h1>
+ <p class="lead">{{ t('reports_lead') }}</p>
+ <nav class="chips" aria-label="{{ t('reports_title') }}">
+  {% for f in filters %}
+  <a href="/app/reports{{ '' if f == 'all' else '?filter=' ~ f }}" {% if f == filter %}aria-current="page"{% endif %}>{{ t('filter_' ~ f) }}</a>
+  {% endfor %}
+ </nav>
+ {% if rows %}
+ <table class="table">
+  <thead><tr><th scope="col">{{ t('col_when') }}</th><th scope="col">{{ t('col_result') }}</th><th scope="col">{{ t('col_item') }}</th><th scope="col">{{ t('col_status') }}</th><th scope="col">{{ t('col_sender') }}</th></tr></thead>
+  <tbody>
+  {% for row in rows %}
+   <tr>
+    <td class="t-when"><a href="/app/reports/{{ row.id }}">{{ row.when }}</a></td>
+    <td class="t-result"><span class="badge b-{{ row.label }}">{{ t('label_' ~ row.label) }}</span><span class="t-kind">{{ t('photo_item') if row.kind == 'image' else t('text_item') }}</span></td>
+    <td class="t-item">{{ row.where }}</td>
+    <td class="t-status status-{{ row.status }}">{{ row.status_text }}</td>
+    <td class="t-sender">{{ row.submitter }}</td>
+   </tr>
+  {% endfor %}
+  </tbody>
+ </table>
+ {% if more %}<a class="btn quiet more" href="/app/reports?{{ 'filter=' ~ filter ~ '&' if filter != 'all' else '' }}page={{ next_page }}">{{ t('load_more') }}</a>{% endif %}
+ {% else %}
+ <div class="empty">
+  <p>{{ t('reports_empty') if filter == 'all' else t('reports_empty_filter') }}</p>
+  {% if filter == 'all' %}<a class="btn primary" href="/app/check">{{ t('nav_check') }}</a>{% endif %}
+ </div>
+ {% endif %}
+</section>
+{% endblock %}

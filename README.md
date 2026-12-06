@@ -34,7 +34,9 @@ These follow the organisers' templates in
 
 Prototype. Image matching, caption and claim matching, the evaluation tools, the 24-hour upload deletion
 job, a review API, the archive collector and a Telegram bot (photos and text; private chats, allow-listed
-reviewers; replies in English or Nigerian Pidgin; Confirm and Reject buttons) are in the repository. Video and the web review screen are not built yet. The
+reviewers; replies in English or Nigerian Pidgin; Confirm and Reject buttons) and a web review screen
+(`/app`: side-by-side evidence with matched points, decisions, reports list, English or Pidgin) are in the
+repository. Video is not built yet. The
 EC8A comparator was dropped for the submission.
 
 Claim matching searches the organisers' 207 synthetic claims (16 claim families). On 72 synthetic test
@@ -192,14 +194,44 @@ are always searched.
 The bot answers only users in `ERI_BOT_USERS`, and only in private chats; group messages are ignored.
 It stores nothing about Telegram users, and the token is redacted from its logs. Photos and text only for now.
 
+## Review screen
+
+The web review screen is served by the API at `/app` (spec: `docs/FRONTEND_BRIEF.md`).
+
+1. Set `ERI_SESSION_SECRET` in `.env` to a long random string (`python -c "import secrets; print(secrets.token_urlsafe(32))"`).
+2. Start the API: `uvicorn eri.api.main:app`, then open <http://127.0.0.1:8000/app>.
+3. Sign in with a reviewer key from `ERI_REVIEWER_KEYS`.
+
+| Page | What it does |
+|---|---|
+| Check | Send a photo (choose, drop, paste or take one) or a caption or claim |
+| Report | Label, summary, archive size and date, and the note; your copy and the archive image side by side with numbered matched points (point 2 on one is point 2 on the other); each signal on its own; Confirm or "None of these match" for the reviewer who sent the item; the other candidates |
+| Reports | Every check by the team, newest first, filtered by decision status |
+| Account | Language (English or Pidgin) and sign out |
+
+How it is built: Jinja templates in `eri/web/templates`, one CSS file and one small script in
+`eri/web/static`; no framework, no build step, no CDN. Pages work without JavaScript; the script adds drag
+and drop, paste, previews and the matched-points overlay. The pages call the same functions as the API
+(`submit_image`, `submit_claim`, `record_decision`), so the decision rules, the learn step and the audit log
+are identical. Sign-in sets a signed, HttpOnly, SameSite=Strict cookie holding only the reviewer name (12-hour
+expiry); every form carries a CSRF token; `/app` responses send a strict Content-Security-Policy,
+`Referrer-Policy: no-referrer` and `X-Frame-Options: DENY`. A submitted image is served only to the reviewer
+who sent it and only until the 24-hour deletion; archive images are shown only as 320 px thumbnails.
+The interface follows the landing page's look (Be Vietnam Pro, indigo and highlighter yellow); add the
+font files as `eri/web/static/fonts/README.md` describes, otherwise the system font is used.
+
+Set `ERI_PUBLIC_URL` (for example `http://127.0.0.1:8000`) so Telegram replies link to the report here.
+
 ## Accessibility and languages
 
 Image matching has no language. Fact-checkers can use Ẹ̀rí from a Telegram chat (plain-text replies, no web page to load); replies are in English or Nigerian
 Pidgin (`/language`; the Pidgin strings were reviewed by Ogundokun EL Mustapha Abimbola (Team Ẹ̀rí) on 5 Dec 2026). Caption and claim
 matching accepts English, Nigerian Pidgin and mixed English–Pidgin text and is measured per language on
-synthetic text; Hausa, Yoruba and Igbo are not tested. Planned for submission: a review screen that works on
-a slow connection.
-`[fill in: what is built and measured at submission, and WCAG status]`
+synthetic text; Hausa, Yoruba and Igbo are not tested. The web review screen works at 360 px and up, with
+the keyboard and without JavaScript, follows the system's light or dark setting and reduced-motion setting,
+and offers English or Pidgin (the Pidgin screen strings are a draft awaiting native-speaker review). Pages
+load one CSS file (about 19 KB) and one script (about 5 KB).
+`[fill in: WCAG 2.2 AA check of the review screen (contrast, keyboard, screen reader) and who did it]`
 
 ## Team and contributions
 

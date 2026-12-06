@@ -12,6 +12,7 @@ GET  /items/{id}/thumbnail    small JPEG preview of an archive item, for the sid
 POST /claims/match            match a caption or claim text against the known claims (eri.claims). The text
                               is kept in uploads/<id>.txt, so it is deleted after 24 hours like images; the
                               stored report holds only the candidates.
+GET  /app/...                 the web review screen for signed-in reviewers (eri.web, docs/FRONTEND_BRIEF.md)
 GET  /me/settings             the calling reviewer's settings ({"language": "en" | "pcm"})
 PUT  /me/settings             change them. Stored against the reviewer name only, never a Telegram profile.
 
@@ -102,7 +103,11 @@ def _audit(who: str, rid: str, item_id: int | None, decision: str, note: str, fa
 
 @app.post("/submit")
 async def submit(file: UploadFile = File(...), who: str = Depends(reviewer)):
-    raw = await file.read()
+    return submit_image(await file.read(), who)
+
+
+def submit_image(raw: bytes, who: str) -> dict:
+    """Match an uploaded image and store the report. Shared by POST /submit and the web review screen."""
     if len(raw) > MAX_BYTES:
         raise HTTPException(413, "File too large")
     try:
@@ -137,6 +142,11 @@ class Decision(BaseModel):
 
 @app.post("/reports/{rid}/decision")
 def decide(rid: str, d: Decision, who: str = Depends(reviewer)):
+    return record_decision(rid, d, who)
+
+
+def record_decision(rid: str, d: Decision, who: str) -> dict:
+    """One decision per report, even when two arrive at once. Shared by the API and the web screen."""
     with _DECIDE_LOCK:
         return _decide(_clean_id(rid), d, who)
 
@@ -179,6 +189,8 @@ def _decide(rid: str, d: Decision, who: str) -> dict:
                f"submitted image added as item {added}; confirmed as matching item {d.item_id}")
     report["status"] = "confirmed" if d.decision == "confirm" else "rejected"
     report["decided_by"] = who
+    if d.decision == "confirm":
+        report["confirmed_item_id"] = d.item_id
     if added is not None:
         report["added_item_id"] = added
     db.execute("UPDATE reports SET report=? WHERE id=?", (json.dumps(report), rid))
@@ -223,7 +235,12 @@ def claims_matcher() -> ClaimMatcher:
 
 @app.post("/claims/match")
 def claims_match(body: ClaimText, who: str = Depends(reviewer)):
-    text = body.text.strip()
+    return submit_claim(body.text, who)
+
+
+def submit_claim(text: str, who: str) -> dict:
+    """Match a caption or claim text and store the report. Shared by POST /claims/match and the web screen."""
+    text = (text or "").strip()[:MAX_CHARS]
     if not text:
         raise HTTPException(422, "Empty text")
     rid = uuid.uuid4().hex
@@ -252,7 +269,29 @@ def get_settings(who: str = Depends(reviewer)):
 
 @app.put("/me/settings")
 def put_settings(s: Settings, who: str = Depends(reviewer)):
+    return set_language(who, s.language)
+
+
+def set_language(who: str, language: str) -> dict:
     db.execute("INSERT INTO reviewer_settings (reviewer, language) VALUES (?, ?) "
-               "ON CONFLICT(reviewer) DO UPDATE SET language=excluded.language", (who, s.language))
+               "ON CONFLICT(reviewer) DO UPDATE SET language=excluded.language", (who, language))
     db.commit()
     return _settings(who)
+
+
+def _reports_for_web(limit: int, offset: int) -> list[tuple[str, str, str, dict]]:
+    """Newest reports first: (id, submitting reviewer, created_at, report)."""
+    rows = db.execute("SELECT id, reviewer, created_at, report FROM reports ORDER BY created_at DESC, rowid DESC "
+                      "LIMIT ? OFFSET ?", (limit, offset)).fetchall()
+    return [(r[0], r[1], r[2], json.loads(r[3])) for r in rows]
+
+
+def _report_row(rid: str) -> tuple[str, str, dict] | None:
+    row = db.execute("SELECT reviewer, created_at, report FROM reports WHERE id=?", (_clean_id(rid),)).fetchone()
+    return (row[0], row[1], json.loads(row[2])) if row else None
+
+
+# The web review screen (eri/web). Imported last: it uses the functions above.
+from eri.web.routes import install as _install_web  # noqa: E402
+
+_install_web(app)

@@ -117,6 +117,9 @@ eri/
     known.py      loads them; SOURCE (commit, date, licence)
     embed.py      paraphrase-multilingual-MiniLM-L12-v2 via ONNX Runtime; one-time download to ERI_MODELS
     match.py      char 3-5-gram TF-IDF (wording) + embeddings (meaning); labels from thresholds.json
+  web/            web review screen at /app (docs/FRONTEND_BRIEF.md): routes.py (pages, media, security
+                  headers), views.py (report -> page data, pure), session.py (signed cookie, CSRF),
+                  i18n/ (en, pcm screen strings; report sentences come from bot/strings), templates/, static/
   bot/            Telegram bot (long polling) -> POST /submit, POST /claims/match, decisions by button;
                   private chats, allow-listed users only; strings/en.json + strings/pcm.json
   collect/        archive collector: public fact-check pages -> data/manifest.csv + data/images/
@@ -210,8 +213,8 @@ losing recall or speed past ~3,000 items.
    Nigerian Pidgin (a per-user language choice, stored only as the reviewer's setting); video once
    item 6 exists; a link to the review screen once item 4 exists. Keep it thin. No phone numbers
    or profiles stored.
-4. **Web review UI (3–5 Dec):** side-by-side view, top 5 candidates, separate signals,
-   confirm/reject, works on a slow connection.
+4. **Web review UI (3–5 Dec):** built (`feat/web-review`, `eri/web/`): side-by-side view, top 5
+   candidates, separate signals, confirm/reject, works without JavaScript and on a slow connection.
 5. **Multilingual caption/claim matching (4–6 Dec)**: built (`feat/claim-matching`, `eri/claims/`);
    numbers wait for the native-speaker review of the Pidgin test texts. On the organisers'
    `misinformation_claims_synthetic.jsonl`: TF-IDF baseline, then multilingual sentence
