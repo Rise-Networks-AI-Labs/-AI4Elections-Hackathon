@@ -55,7 +55,7 @@
   deleted after 24 hours.
 - **Lawful basis:** `[fill in: agreed with the legal/data-protection mentor]`.
 - **Minimisation and retention:** 24-hour upload deletion; no original images in the product.
-- **Access controls:** per-reviewer API keys in the prototype; real logins with hashed credentials **planned**.
+- **Access controls:** per-reviewer API keys in the prototype. The web review screen exchanges the key once for a signed, HttpOnly, SameSite=Strict session cookie (12 hours) holding only the reviewer name, with CSRF tokens on every form and a strict Content-Security-Policy; a submitted image is shown only to the reviewer who sent it. The public landing page takes no uploads: its demo runs in the visitor's browser on drawn pictures. The camera opens only when a reviewer presses Take photo, without sound; a photo taken this way is an upload like any other (24-hour deletion). Two preference cookies hold only `en` or `pcm` (`eri_lang`) and `light` or `dark` (`eri_theme`). Sign-in has no rate limit yet. Real logins with hashed credentials **planned**.
 - **Nigeria Data Protection Act 2023:** minimisation, purpose limitation, retention limits, access control.
 
 ## 4. Known limitations

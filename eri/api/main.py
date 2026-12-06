@@ -12,6 +12,7 @@ GET  /items/{id}/thumbnail    small JPEG preview of an archive item, for the sid
 POST /claims/match            match a caption or claim text against the known claims (eri.claims). The text
                               is kept in uploads/<id>.txt, so it is deleted after 24 hours like images; the
                               stored report holds only the candidates.
+GET  /app/...                 the web review screen for signed-in reviewers (eri.web, docs/FRONTEND_BRIEF.md)
 GET  /me/settings             the calling reviewer's settings ({"language": "en" | "pcm"})
 PUT  /me/settings             change them. Stored against the reviewer name only, never a Telegram profile.
 
@@ -27,11 +28,13 @@ import sqlite3
 import threading
 import time
 import uuid
+from collections.abc import Iterator
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Literal
 
 from fastapi import Depends, FastAPI, File, Header, HTTPException, UploadFile
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
@@ -63,6 +66,7 @@ if "family_id" not in {r[1] for r in db.execute("PRAGMA table_info(audit_log)")}
     db.commit()
 
 _DECIDE_LOCK = threading.Lock()   # one decision per report, even when two arrive at once
+_ARCHIVE_LOCK = threading.Lock()  # searches run in worker threads; a confirm must not change the archive mid-search
 _CLAIMS_LOCK = threading.Lock()
 _claims: ClaimMatcher | None = None   # built on the first claim request (loads the model once)
 
@@ -102,7 +106,11 @@ def _audit(who: str, rid: str, item_id: int | None, decision: str, note: str, fa
 
 @app.post("/submit")
 async def submit(file: UploadFile = File(...), who: str = Depends(reviewer)):
-    raw = await file.read()
+    return await run_in_threadpool(submit_image, await file.read(), who)   # keeps other requests moving
+
+
+def submit_image(raw: bytes, who: str) -> dict:
+    """Match an uploaded image and store the report. Shared by POST /submit and the web review screen."""
     if len(raw) > MAX_BYTES:
         raise HTTPException(413, "File too large")
     try:
@@ -112,7 +120,8 @@ async def submit(file: UploadFile = File(...), who: str = Depends(reviewer)):
     rid = uuid.uuid4().hex
     (UPLOADS / f"{rid}.bin").write_bytes(raw)        # deleted after 24h by eri.retention
     t = time.perf_counter()
-    report = match(archive, img)
+    with _ARCHIVE_LOCK:
+        report = match(archive, img)
     report.update(id=rid, seconds=round(time.perf_counter() - t, 2), status="unconfirmed")
     db.execute("INSERT INTO reports VALUES (?,?,?,?)", (rid, who, _now(), json.dumps(report)))
     db.commit()
@@ -137,6 +146,11 @@ class Decision(BaseModel):
 
 @app.post("/reports/{rid}/decision")
 def decide(rid: str, d: Decision, who: str = Depends(reviewer)):
+    return record_decision(rid, d, who)
+
+
+def record_decision(rid: str, d: Decision, who: str) -> dict:
+    """One decision per report, even when two arrive at once. Shared by the API and the web screen."""
     with _DECIDE_LOCK:
         return _decide(_clean_id(rid), d, who)
 
@@ -171,7 +185,8 @@ def _decide(rid: str, d: Decision, who: str) -> dict:
         except ValueError as e:
             raise HTTPException(410, "The stored upload could not be read; nothing was recorded.") from e
         meta = {k: cand["meta"].get(k, "") for k in ("source_url", "outlet", "published", "title", "description")}
-        added = archive.add_item(img, meta, reviewer=who)
+        with _ARCHIVE_LOCK:
+            added = archive.add_item(img, meta, reviewer=who)
 
     _audit(who, rid, d.item_id, d.decision, d.note)
     if added is not None:
@@ -179,6 +194,8 @@ def _decide(rid: str, d: Decision, who: str) -> dict:
                f"submitted image added as item {added}; confirmed as matching item {d.item_id}")
     report["status"] = "confirmed" if d.decision == "confirm" else "rejected"
     report["decided_by"] = who
+    if d.decision == "confirm":
+        report["confirmed_item_id"] = d.item_id
     if added is not None:
         report["added_item_id"] = added
     db.execute("UPDATE reports SET report=? WHERE id=?", (json.dumps(report), rid))
@@ -223,7 +240,12 @@ def claims_matcher() -> ClaimMatcher:
 
 @app.post("/claims/match")
 def claims_match(body: ClaimText, who: str = Depends(reviewer)):
-    text = body.text.strip()
+    return submit_claim(body.text, who)
+
+
+def submit_claim(text: str, who: str) -> dict:
+    """Match a caption or claim text and store the report. Shared by POST /claims/match and the web screen."""
+    text = (text or "").strip()[:MAX_CHARS]
     if not text:
         raise HTTPException(422, "Empty text")
     rid = uuid.uuid4().hex
@@ -240,9 +262,14 @@ class Settings(BaseModel):
     language: Literal["en", "pcm"]
 
 
-def _settings(who: str) -> dict:
+def saved_language(who: str) -> str | None:
+    """The language the reviewer chose, or None when they never chose one."""
     row = db.execute("SELECT language FROM reviewer_settings WHERE reviewer=?", (who,)).fetchone()
-    return {"reviewer": who, "language": row[0] if row else "en"}
+    return row[0] if row else None
+
+
+def _settings(who: str) -> dict:
+    return {"reviewer": who, "language": saved_language(who) or "en"}
 
 
 @app.get("/me/settings")
@@ -252,7 +279,36 @@ def get_settings(who: str = Depends(reviewer)):
 
 @app.put("/me/settings")
 def put_settings(s: Settings, who: str = Depends(reviewer)):
+    return set_language(who, s.language)
+
+
+def set_language(who: str, language: str) -> dict:
     db.execute("INSERT INTO reviewer_settings (reviewer, language) VALUES (?, ?) "
-               "ON CONFLICT(reviewer) DO UPDATE SET language=excluded.language", (who, s.language))
+               "ON CONFLICT(reviewer) DO UPDATE SET language=excluded.language", (who, language))
     db.commit()
     return _settings(who)
+
+
+def _reports_for_web(who: str | None = None, batch: int = 50) -> Iterator[tuple[str, str, str, dict]]:
+    """Newest reports first: (id, submitting reviewer, created_at, report); only `who`'s when given.
+    Read in batches, so a page stops as soon as it has enough rows and old reports stay reachable."""
+    offset = 0
+    while True:
+        rows = db.execute("SELECT id, reviewer, created_at, report FROM reports WHERE ?1 IS NULL OR reviewer = ?1 "
+                          "ORDER BY created_at DESC, rowid DESC LIMIT ?2 OFFSET ?3", (who, batch, offset)).fetchall()
+        for r in rows:
+            yield r[0], r[1], r[2], json.loads(r[3])
+        if len(rows) < batch:
+            return
+        offset += batch
+
+
+def _report_row(rid: str) -> tuple[str, str, dict] | None:
+    row = db.execute("SELECT reviewer, created_at, report FROM reports WHERE id=?", (_clean_id(rid),)).fetchone()
+    return (row[0], row[1], json.loads(row[2])) if row else None
+
+
+# The web review screen (eri/web). Imported last: it uses the functions above.
+from eri.web.routes import install as _install_web  # noqa: E402
+
+_install_web(app)

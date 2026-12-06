@@ -1,0 +1,234 @@
+<!doctype html>
+<html lang="{{ lang }}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ t('meta_title') }}</title>
+<meta name="description" content="{{ t('meta_description') }}">
+{% if fonts %}<link rel="stylesheet" href="/app/static/fonts.css">{% endif %}
+<link rel="stylesheet" href="/app/static/landing.css">
+<link rel="stylesheet" href="/app/static/language.css">
+<script src="/app/static/language.js" defer></script>
+<script src="/app/static/landing.js" defer></script>
+</head>
+<body data-strings="{{ js|tojson|forceescape }}">
+<a class="skip" href="#top">{{ t('skip') }}</a>
+<header class="top">
+ <nav class="nav" aria-label="Main">
+  <a class="brand" href="/">Ẹ̀rí</a>
+  <div class="links">
+   <a href="#story">{{ t('nav_how') }}</a>
+   <a href="#try" class="needs-js">{{ t('nav_try') }}</a>
+   <a href="#inside">{{ t('nav_features') }}</a>
+   <a href="#cases">{{ t('nav_cases') }}</a>
+   <a href="#faq">{{ t('nav_questions') }}</a>
+  </div>
+  <a class="btn dark sm" href="/app">{{ t('sign_in') }}</a>
+  {% include "_language.html" %}
+ </nav>
+</header>
+
+<main id="top">
+<section class="hero" aria-labelledby="h1">
+ <div class="copy">
+  <span class="eyebrow">{{ t('eyebrow') }}</span>
+  <h1 id="h1">{{ t('hero_title') }}</h1>
+  <p class="sub">{{ t('hero_sub') }}</p>
+  <div class="ctas">
+   <a class="btn acc" href="/app">{{ t('hero_cta') }}</a>
+   <a class="btn ghost needs-js" href="#try">{{ t('hero_demo') }}</a>
+  </div>
+ </div>
+ <div class="pile needs-js" id="pile"></div>
+ <p class="hint needs-js">{{ t('hero_hint') }}</p>
+</section>
+
+<section class="story" id="story" aria-labelledby="story-h">
+ <div class="stick">
+  <div class="wrap">
+   <div class="txt">
+    <h2 id="story-h">{{ t('story_title') }}</h2>
+    <ol class="beats" id="beats">
+     <li class="on">{{ t('beat1') }}<small>{{ t('beat1_more') }}</small></li>
+     <li>{{ t('beat2') }}<small>{{ t('beat2_more') }}</small></li>
+     <li>{{ t('beat3') }}<small>{{ t('beat3_more') }}</small></li>
+     <li>{{ t('beat4') }}<small>{{ t('beat4_more') }}</small></li>
+     <li>{{ t('beat5') }}<small>{{ t('beat5_more') }}</small></li>
+    </ol>
+   </div>
+   <div class="sfig needs-js">
+    <canvas id="storyCv" width="1280" height="840" role="img" aria-label="{{ t('story_alt') }}"></canvas>
+    <div class="stamp" id="stamp"><small>{{ t('first_published') }}</small><b>3 Feb 2019</b><small>{{ t('sample_record_id') }}</small></div>
+    <div class="sbar" aria-hidden="true"><i id="sbar"></i></div>
+   </div>
+  </div>
+ </div>
+</section>
+
+<section class="sec try needs-js" id="try" aria-labelledby="try-h">
+ <div class="wrap">
+  <div class="title">
+   <h2 id="try-h">{{ t('try_title') }}</h2>
+   <p>{{ t('try_sub') }}</p>
+  </div>
+  <div class="pick" id="pick" role="radiogroup" aria-label="{{ t('pick_label') }}"></div>
+  <div class="lab" id="lab">
+   <div class="left">
+    <div class="stage" id="stage">
+     <img id="stageImg" alt="">
+     <div class="frame" id="frame" data-label="{{ t('js_crop') }}" tabindex="0" role="group" aria-label="{{ t('crop_label') }}">
+      <span class="h" data-h="nw"></span><span class="h" data-h="ne"></span><span class="h" data-h="sw"></span><span class="h" data-h="se"></span>
+     </div>
+     <div class="over"><div><strong>{{ t('own_photo_now') }}</strong><br><button class="btn dark sm" type="button" id="back">{{ t('back_to_samples') }}</button></div></div>
+    </div>
+    <div class="chips" role="group" aria-label="{{ t('disguises') }}">
+     <button class="chip" type="button" data-k="flip" aria-pressed="false">{{ t('d_flip') }}</button>
+     <button class="chip" type="button" data-k="turn" aria-pressed="false">{{ t('d_turn') }}</button>
+     <button class="chip" type="button" data-k="cap" aria-pressed="true">{{ t('d_caption') }}</button>
+     <button class="chip" type="button" data-k="comp" aria-pressed="true">{{ t('d_blur') }}</button>
+     <button class="chip" type="button" data-k="shot" aria-pressed="false">{{ t('d_screenshot') }}</button>
+     <input class="vh" type="file" id="file" accept="image/jpeg,image/png,image/webp,image/gif">
+     <label class="chip up" for="file">{{ t('own_photo') }}</label>
+    </div>
+    <p class="err" id="upErr" role="alert"></p>
+   </div>
+   <div class="right">
+    <div class="panel">
+     <div class="lbl"><span id="copyLbl">{{ t('js_altered') }}</span><span id="copyNote">{{ t('as_forwarded') }}</span></div>
+     <canvas class="copyc" id="dCopy" width="480" height="300" role="img" aria-label="{{ t('copy_alt_demo') }}"></canvas>
+    </div>
+    <div class="panel found">
+     <div class="prog" aria-hidden="true"><i id="dProg"></i></div>
+     <div aria-live="polite">
+      <span class="badge b-wait" id="dBadge">{{ t('js_searching') }}</span>
+      <h3 id="dTitle">{{ t('js_looking') }}</h3>
+      <p class="meta" id="dMeta"></p>
+     </div>
+     <canvas id="dOrig" width="640" height="420" role="img" aria-label="{{ t('orig_alt') }}"></canvas>
+     <div class="tags" id="dTags"></div>
+     <p class="tech" id="dTech"></p>
+    </div>
+   </div>
+  </div>
+  <p class="fineprint">{{ t('fineprint') }}</p>
+ </div>
+</section>
+
+<section class="sec inside" id="inside" aria-labelledby="in-h">
+ <div class="wrap">
+  <div class="title rv">
+   <h2 id="in-h">{{ t('inside_title') }}</h2>
+   <p>{{ t('inside_sub') }}</p>
+  </div>
+  <div class="bento">
+   <article class="tile t-photo rv" id="tPhoto">
+    <span class="kick">{{ t('photo_kick') }}</span>
+    <h3>{{ t('photo_title') }}</h3>
+    <p>{{ t('photo_text') }}</p>
+    <div class="fp needs-js"><img id="fpImg" alt="{{ t('photo_alt') }}"><span class="arr" aria-hidden="true">→</span><canvas id="fpCv" width="680" height="446" role="img" aria-label="{{ t('photo_grid_alt') }}"></canvas></div>
+   </article>
+   <article class="tile t-side rv" id="tSide">
+    <span class="kick">{{ t('side_kick') }}</span>
+    <h3>{{ t('side_title') }}</h3>
+    <p>{{ t('side_text') }}</p>
+    <div class="duo needs-js">
+     <figure><canvas id="duoA" width="480" height="315" role="img" aria-label="{{ t('side_copy_alt') }}"></canvas><figcaption>{{ t('your_copy') }}</figcaption></figure>
+     <figure><canvas id="duoB" width="480" height="315" role="img" aria-label="{{ t('side_orig_alt') }}"></canvas><figcaption>{{ t('archive_image') }}</figcaption></figure>
+    </div>
+   </article>
+   <article class="tile t-claim rv">
+    <span class="kick">{{ t('claim_kick') }}</span>
+    <h3>{{ t('claim_title') }}</h3>
+    <p>{{ t('claim_text') }}</p>
+    <div class="mini">
+     <div><small>{{ t('you_paste') }}</small><span lang="pcm">Dem don move voting for Delta LGA-1 go next week, share am make people know.</span></div>
+     <div class="d"><small>{{ t('known_claim', family='F06') }}</small><span>Voting has been moved to next week in Delta LGA-1, share to warn others.</span></div>
+    </div>
+    <p class="src">{{ t('claim_source') }}</p>
+   </article>
+   <article class="tile t-chat rv" id="tChat">
+    <span class="kick">{{ t('chat_kick') }}</span>
+    <h3>{{ t('chat_title') }}</h3>
+    <div class="bubbles needs-js" aria-hidden="true">
+     <div class="bb me"><canvas id="chatCv" width="480" height="300"></canvas></div>
+     <div class="typing"><i></i><i></i><i></i></div>
+     <div class="bb bot"><b>{{ t('label_strong') }}.</b> {{ t('chat_reply') }}</div>
+    </div>
+   </article>
+   <article class="tile t-24 rv" id="t24">
+    <span class="kick">{{ t('gone_kick') }}</span>
+    <h3>{{ t('gone_title') }}</h3>
+    <p>{{ t('gone_text') }}</p>
+    <div class="big24"><span id="n24">24</span><small>{{ t('hours') }}</small></div>
+   </article>
+   <div class="tile t-say rv"><h3>{{ t('say_1') }} <span>{{ t('say_2') }}</span></h3></div>
+  </div>
+ </div>
+</section>
+
+<section class="sec cases" id="cases" aria-labelledby="cases-h">
+ <div class="title wrap rv">
+  <h2 id="cases-h">{{ t('cases_title') }}</h2>
+  <p>{{ t('cases_sub') }}</p>
+ </div>
+ <div class="track" id="track" tabindex="0" role="region" aria-label="{{ t('cases_label') }}">
+  {% for c in cases %}
+  <article class="case">
+   <span class="el">{{ c.election }}</span>
+   <p class="cl"><small>{{ t('shared_as') }}</small>{{ t(c.key ~ '_shared') }}</p>
+   <p class="ac"><small>{{ t('outlet_reported', outlet=c.outlet) }}</small>{{ t(c.key ~ '_reported') }}</p>
+   <a class="by" href="{{ c.url }}" target="_blank" rel="noopener noreferrer">{{ t('read_at', outlet=c.outlet) }}</a>
+  </article>
+  {% endfor %}
+ </div>
+ <div class="carnav needs-js"><button type="button" id="prev" aria-label="{{ t('prev_case') }}">←</button><button type="button" id="next" aria-label="{{ t('next_case') }}">→</button></div>
+</section>
+
+<section class="sec" aria-labelledby="who-h">
+ <div class="wrap">
+  <div class="title rv"><h2 id="who-h">{{ t('who_title') }}</h2></div>
+  <div class="who rv">
+   <div class="y"><i aria-hidden="true">✓</i><b>{{ t('who1') }}</b><span>{{ t('who1_text') }}</span></div>
+   <div class="m"><i aria-hidden="true">…</i><b>{{ t('who2') }}</b><span>{{ t('who2_text') }}</span></div>
+   <div class="n"><i aria-hidden="true">–</i><b>{{ t('who3') }}</b><span>{{ t('who3_text') }}</span></div>
+   <div class="n"><i aria-hidden="true">–</i><b>{{ t('who4') }}</b><span>{{ t('who4_text') }}</span></div>
+  </div>
+ </div>
+</section>
+
+<section class="sec faq" id="faq" aria-labelledby="faq-h">
+ <div class="wrap">
+  <div class="title rv"><h2 id="faq-h">{{ t('faq_title') }}</h2></div>
+  <div class="qa">
+   <details><summary>{{ t('q1') }}</summary><p>{{ t('a1') }}</p></details>
+   <details><summary>{{ t('q2') }}</summary><p>{{ t('a2') }}</p></details>
+   <details><summary>{{ t('q3') }}</summary><p>{{ t('a3') }}</p></details>
+   <details><summary>{{ t('q4') }}</summary><p>{{ t('a4') }}</p></details>
+   <details><summary>{{ t('q5') }}</summary><p>{{ t('a5') }}</p></details>
+   <details><summary>{{ t('q6') }}</summary><p>{{ t('a6') }}</p></details>
+  </div>
+ </div>
+</section>
+
+<section class="sec cta" aria-labelledby="cta-h">
+ <div class="wrap rv">
+  <h2 id="cta-h">{{ t('cta_title') }}</h2>
+  <p>{{ t('cta_text') }}</p>
+  <div class="ctas">
+   <a class="btn dark" href="/app">{{ t('sign_in') }}</a>
+   <a class="btn ghost needs-js" href="#try">{{ t('cta_demo') }}</a>
+  </div>
+  <p class="contact">{{ t('cta_contact') }}</p>
+ </div>
+</section>
+</main>
+
+<footer>
+ <div class="wrap">
+  <span><b>Ẹ̀rí</b>{{ t('yoruba_for') }}</span>
+  <span class="note">{{ note }}</span>
+  <span>{{ t('footer') }} {{ t('footer_pictures') }}</span>
+ </div>
+</footer>
+</body>
+</html>

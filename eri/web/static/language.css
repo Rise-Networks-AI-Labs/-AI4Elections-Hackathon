@@ -1,0 +1,14 @@
+/* Language menu (templates/_language.html), shared by the landing page and the review screen. */
+.lang { position: relative; flex: none; font: 600 14px/1 var(--font); }
+.lang summary { display: flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 12px; border-radius: 999px;
+  cursor: pointer; list-style: none; color: var(--ink); }
+.lang summary::-webkit-details-marker { display: none; }
+.lang summary:hover, .lang[open] summary { background: color-mix(in srgb, var(--ink) 8%, transparent); }
+.lang svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.7; }
+.lang form { position: absolute; right: 0; top: calc(100% + 8px); z-index: 60; min-width: 168px; padding: 6px; display: grid;
+  border-radius: 16px; background: var(--panel, #fff); box-shadow: 0 0 0 1px var(--line), 0 18px 40px -18px rgba(0,0,0,.4); }
+.lang button { display: flex; justify-content: space-between; align-items: center; min-height: 44px; padding: 0 12px; border: 0;
+  border-radius: 10px; background: none; color: var(--ink); font: 500 16px/1 var(--font); text-align: left; cursor: pointer; }
+.lang button:hover { background: color-mix(in srgb, var(--ink) 8%, transparent); }
+.lang button[aria-current="true"] { font-weight: 700; }
+.lang button[aria-current="true"]::after { content: "✓"; color: var(--acc); }

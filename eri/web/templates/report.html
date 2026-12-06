@@ -1,0 +1,140 @@
+{% extends "base.html" %}
+{% block title %}{{ t('kind_' ~ r.kind) }}{% endblock %}
+{% block body_class %}page-report{% if r.is_owner and r.shown and r.decision.status == 'unconfirmed' %} has-action{% endif %}{% endblock %}
+{% block main %}
+<article class="report">
+ <header class="r-head label-{{ r.label }}">
+  <p class="r-kind"><span class="badge b-{{ r.label }}">{{ t('label_' ~ r.label) }}</span><span>{{ t('kind_' ~ r.kind) }}</span></p>
+  <h1>{{ r.summary }}</h1>
+  <ul class="facts">
+   <li>{{ r.size_line }}</li>
+   {% if r.method %}<li>{{ r.method }}</li>{% endif %}
+   <li>{{ t('sent_by', who=r.submitter) }}, {{ created }}</li>
+   {% if r.seconds is not none %}<li>{{ t('searched_in', s=r.seconds) }}</li>{% endif %}
+  </ul>
+  <p class="note">{{ r.note }}</p>
+ </header>
+
+ {% if message %}<p class="notice" role="status">{{ t(message) }}</p>{% endif %}
+ {% if error %}<p class="notice error" role="alert">{{ t(error) }}</p>{% endif %}
+
+ {% if r.shown %}
+ {% set c = r.shown %}
+ <section class="evidence" aria-labelledby="ev-h">
+  <div class="ev-head">
+   <h2 id="ev-h">{{ t('candidate_of', n=c.n, total=r.candidates|length) }}</h2>
+   {% if r.kind == 'image' %}
+   <div class="ev-controls">
+    <div class="seg" role="group" aria-label="{{ t('view_label') }}" data-seg hidden>
+     <button type="button" data-view="copy" aria-pressed="false">{{ t('your_copy') }}</button>
+     <button type="button" data-view="archive" aria-pressed="false">{{ t('archive_image') }}</button>
+     <button type="button" data-view="both" aria-pressed="true">{{ t('both') }}</button>
+    </div>
+    {% if c.points %}<button type="button" class="toggle" data-points-toggle aria-pressed="true" hidden>{{ t('points_toggle') }}</button>{% endif %}
+   </div>
+   {% endif %}
+  </div>
+
+  {% if r.kind == 'image' %}
+  <div class="stage" data-stage data-view="both">
+   <figure class="pane pane-copy">
+    {% if upload_ok %}
+    <div class="shot">
+     <img src="/app/media/upload/{{ r.id }}" alt="{{ t('copy_alt') }}" decoding="async">
+     {% for p in c.points %}<span class="pt" data-x="{{ p.qx }}" data-y="{{ p.qy }}" aria-hidden="true">{{ p.n }}</span>{% endfor %}
+    </div>
+    {% else %}
+    <div class="shot-missing"><p>{{ t('upload_gone') if r.is_owner else t('upload_not_yours', who=r.submitter) }}</p></div>
+    {% endif %}
+    <figcaption>{{ t('your_copy') }}</figcaption>
+   </figure>
+   <figure class="pane pane-archive">
+    <div class="shot">
+     <img src="/app/media/thumb/{{ c.item_id }}" alt="{{ t('thumb_alt', outlet=c.outlet, date=c.date) }}" decoding="async" data-thumb>
+     {% for p in c.points %}<span class="pt" data-x="{{ p.ax }}" data-y="{{ p.ay }}" aria-hidden="true">{{ p.n }}</span>{% endfor %}
+    </div>
+    <figcaption>{{ t('archive_image') }}</figcaption>
+   </figure>
+  </div>
+  <p class="pts-note">{% if c.points %}{{ t('points_note', n=c.points_total, shown=c.points|length) }}{% else %}{{ t('points_none') }}{% endif %}</p>
+
+  <dl class="signals">
+   <div><dt>{{ t('sig_points') }}</dt><dd>{{ c.inliers }}</dd><p>{{ t('sig_points_help') }}</p></div>
+   <div><dt>{{ t('sig_spread') }}</dt><dd>{{ c.spread }}</dd><p>{{ t('sig_spread_help') }}</p></div>
+   <div><dt>{{ t('sig_hash') }}</dt><dd>{{ c.hash_distance }}</dd><p>{{ t('sig_hash_help') }}</p></div>
+   <div><dt>{{ t('sig_mirrored') }}</dt><dd>{{ t('yes') if c.mirrored else t('no') }}</dd><p>{{ t('sig_mirrored_help') }}</p></div>
+  </dl>
+
+  <div class="source">
+   <p class="source-line">{{ t('published_by', outlet=c.outlet, date=c.date) }}</p>
+   {% if c.title %}<p class="source-title">{{ c.title }}</p>{% endif %}
+   {% if c.source_url %}<a class="link" href="{{ c.source_url }}" target="_blank" rel="noopener noreferrer">{{ t('open_source') }}</a>{% endif %}
+  </div>
+  {% else %}
+  <blockquote class="claim-quote"><p>{{ c.text }}</p><footer>{{ t('known_claim', family=c.family_id) }}</footer></blockquote>
+  <dl class="signals two">
+   <div><dt>{{ t('sig_meaning') }}</dt><dd>{{ '%.2f'|format(c.meaning) if c.meaning is not none else t('na') }}</dd><p>{{ t('sig_meaning_help') }}</p></div>
+   <div><dt>{{ t('sig_wording') }}</dt><dd>{{ '%.2f'|format(c.wording) if c.wording is not none else t('na') }}</dd><p>{{ t('sig_wording_help') }}</p></div>
+  </dl>
+  {% if c.fact_check_url %}<div class="source"><a class="link" href="{{ c.fact_check_url }}" target="_blank" rel="noopener noreferrer">{{ t('open_source') }}</a></div>{% endif %}
+  {% endif %}
+ </section>
+
+ <section class="decide" aria-labelledby="dec-h">
+  <h2 id="dec-h">{{ t('decide_title') }}</h2>
+  {% if r.decision.status != 'unconfirmed' %}
+   <p class="decided decided-{{ r.decision.status }}">{{ r.decision.text }}</p>
+   {% if r.decision.added_item_id %}<p class="muted">{{ t('decided_added', id=r.decision.added_item_id) }}</p>{% endif %}
+  {% elif r.is_owner %}
+   <p class="muted">{{ t('decide_help_claim') if r.kind == 'claim' else t('decide_help') }}</p>
+   <div class="decide-actions" data-action-bar>
+    <form method="post" action="/app/reports/{{ r.id }}/decide">
+     <input type="hidden" name="csrf" value="{{ csrf }}">
+     <input type="hidden" name="decision" value="confirm">
+     {% if r.kind == 'claim' %}<input type="hidden" name="family_id" value="{{ c.family_id }}">{% else %}<input type="hidden" name="item_id" value="{{ c.item_id }}">{% endif %}
+     <button type="submit" class="btn primary">{{ t('confirm_n', n=c.n) }}</button>
+    </form>
+    <form method="post" action="/app/reports/{{ r.id }}/decide">
+     <input type="hidden" name="csrf" value="{{ csrf }}">
+     <input type="hidden" name="decision" value="reject">
+     {% if r.kind == 'claim' %}<input type="hidden" name="family_id" value="{{ c.family_id }}">{% else %}<input type="hidden" name="item_id" value="{{ c.item_id }}">{% endif %}
+     <button type="submit" class="btn quiet">{{ t('reject_all') }}</button>
+    </form>
+   </div>
+   <p class="small muted">{{ t('decide_logged') }}</p>
+  {% else %}
+   <p class="muted">{{ t('decide_only', who=r.submitter) }}</p>
+  {% endif %}
+ </section>
+ {% endif %}
+
+ <section class="others" aria-labelledby="oth-h">
+  <h2 id="oth-h">{{ t('others_title') if r.shown else t('closest_title') }}</h2>
+  <ol class="cands">
+   {% for o in r.others %}
+   <li class="cand">
+    <span class="cand-n" aria-hidden="true">{{ o.n }}</span>
+    <span class="badge b-{{ o.label }}">{{ t('label_' ~ o.label) }}</span>
+    {% if r.kind == 'image' %}
+    <span class="cand-main">{{ o.outlet }}, {{ o.date }}{% if o.title %}<span class="cand-title">{{ o.title }}</span>{% endif %}</span>
+    <span class="cand-sigs"><span>{{ t('sig_points') }} {{ o.inliers }}</span><span>{{ t('sig_spread') }} {{ o.spread }}</span><span>{{ t('sig_hash') }} {{ o.hash_distance }}</span></span>
+    {% if o.source_url %}<a class="link cand-link" href="{{ o.source_url }}" target="_blank" rel="noopener noreferrer">{{ t('open_source') }}</a>{% endif %}
+    {% else %}
+    <span class="cand-main">{{ t('known_claim', family=o.family_id) }}<span class="cand-title">{{ o.text }}</span></span>
+    <span class="cand-sigs"><span>{{ t('sig_meaning') }} {{ '%.2f'|format(o.meaning) if o.meaning is not none else t('na') }}</span><span>{{ t('sig_wording') }} {{ '%.2f'|format(o.wording) if o.wording is not none else t('na') }}</span></span>
+    {% endif %}
+    {% if o.label != 'not_found' %}<a class="link cand-link" href="/app/reports/{{ r.id }}?c={{ o.n }}#ev-h">{{ t('view_candidate') }}<span class="vh"> {{ t('candidate_of', n=o.n, total=r.candidates|length) }}</span></a>{% endif %}
+   </li>
+   {% else %}
+   <li class="muted">—</li>
+   {% endfor %}
+  </ol>
+ </section>
+
+ <footer class="r-foot">
+  <p class="note">{{ r.note }}</p>
+  <p class="small muted">{{ t('report_ref', id=r.id) }}</p>
+  <a class="btn quiet" href="/app/check{{ '?mode=text' if r.kind == 'claim' else '' }}">{{ t('check_another') }}</a>
+ </footer>
+</article>
+{% endblock %}

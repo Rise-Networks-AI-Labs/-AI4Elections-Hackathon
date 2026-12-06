@@ -1,0 +1,86 @@
+{% extends "base.html" %}
+{% block title %}{{ t('check_title') }}{% endblock %}
+{% block body_class %}page-check{% endblock %}
+{% block main %}
+<section class="check">
+ <h1>{{ t('check_title') }}</h1>
+ <nav class="modes" aria-label="{{ t('check_title') }}">
+  <a href="/app/check" {% if mode == 'photo' %}aria-current="page"{% endif %}>{{ t('check_photo') }}</a>
+  <a href="/app/check?mode=text" {% if mode == 'text' %}aria-current="page"{% endif %}>{{ t('check_text') }}</a>
+ </nav>
+
+ {% if error %}<p class="notice error" role="alert">{{ t(error) }}</p>{% endif %}
+
+ {% if mode == 'photo' %}
+ <form method="post" action="/app/check/photo" enctype="multipart/form-data" class="drop-form" data-searching>
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <div class="drop" data-drop>
+   <div class="drop-empty">
+    <svg aria-hidden="true" viewBox="0 0 48 48" class="drop-icon"><rect x="6" y="10" width="36" height="28" rx="6"/><circle cx="18" cy="21" r="3.5"/><path d="M42 32 31 21 14 38"/></svg>
+    <p class="drop-title">{{ t('drop_title') }}</p>
+    <div class="drop-actions">
+     <label class="btn primary" for="file">{{ t('drop_choose') }}</label>
+     <button type="button" class="btn quiet" data-take-photo hidden>{{ t('drop_camera') }}</button>
+    </div>
+    <p class="drop-rules">{{ t('drop_rules') }}</p>
+   </div>
+   <div class="drop-preview" hidden>
+    <img alt="{{ t('preview_alt') }}" data-preview>
+    <div class="drop-actions">
+     <button type="submit" class="btn primary">{{ t('search_archive') }}</button>
+     <label class="btn quiet" for="file">{{ t('choose_another') }}</label>
+    </div>
+   </div>
+   <input id="file" name="file" type="file" accept="image/jpeg,image/png,image/webp" class="vh" data-file>
+   <input id="camera" type="file" accept="image/*" capture="environment" data-camera hidden>
+  </div>
+  <p class="notice error" role="alert" data-file-error hidden
+     data-not-image="{{ t('err_not_image') }}" data-denied="{{ t('cam_denied') }}" data-none="{{ t('cam_none') }}"
+     data-busy="{{ t('cam_busy') }}" data-insecure="{{ t('cam_insecure') }}"></p>
+  <noscript><button type="submit" class="btn primary">{{ t('search_archive') }}</button></noscript>
+  <div class="searching" hidden aria-live="polite">
+   <p class="searching-title">{{ t('searching_archive') }}</p>
+   <div class="skel skel-head"></div>
+   <div class="skel-row"><div class="skel"></div><div class="skel"></div></div>
+  </div>
+ </form>
+ <dialog class="cam" data-cam aria-label="{{ t('cam_view') }}">
+  <video data-cam-video autoplay muted playsinline aria-label="{{ t('cam_view') }}"></video>
+  <div class="cam-bar">
+   <button type="button" class="btn quiet" data-cam-cancel>{{ t('cam_cancel') }}</button>
+   <button type="button" class="btn primary" data-cam-shoot disabled>{{ t('drop_camera') }}</button>
+   <button type="button" class="btn quiet" data-cam-switch hidden>{{ t('cam_switch') }}</button>
+  </div>
+ </dialog>
+ {% else %}
+ <form method="post" action="/app/check/text" class="text-form" data-searching>
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <label for="text">{{ t('text_label') }}</label>
+  <textarea id="text" name="text" rows="5" maxlength="2000" required placeholder="{{ t('text_placeholder') }}"></textarea>
+  <p class="hint">{{ t('text_rules') }}</p>
+  <button type="submit" class="btn primary">{{ t('search_claims') }}</button>
+  <div class="searching" hidden aria-live="polite">
+   <p class="searching-title">{{ t('searching_claims') }}</p>
+   <div class="skel skel-head"></div>
+  </div>
+ </form>
+ {% endif %}
+
+ <section class="recent" aria-labelledby="recent-h">
+  <h2 id="recent-h">{{ t('recent_title') }}</h2>
+  {% if recent %}
+  <ul class="rows">
+   {% for row in recent %}
+   <li><a class="row" href="/app/reports/{{ row.id }}">
+    <span class="badge b-{{ row.label }}">{{ t('label_' ~ row.label) }}</span>
+    <span class="row-main">{{ row.where }}</span>
+    <span class="row-meta">{{ row.when }}</span>
+   </a></li>
+   {% endfor %}
+  </ul>
+  {% else %}
+  <p class="muted">{{ t('recent_empty') }}</p>
+  {% endif %}
+ </section>
+</section>
+{% endblock %}

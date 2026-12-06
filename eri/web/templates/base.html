@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="{{ 'pcm' if lang == 'pcm' else 'en' }}"{% if theme %} data-theme="{{ theme }}"{% endif %}>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Ẹ̀rí: {% block title %}{{ t("brand_line") }}{% endblock %}</title>
+{% if fonts %}<link rel="stylesheet" href="/app/static/fonts.css">{% endif %}
+<link rel="stylesheet" href="/app/static/app.css">
+<link rel="stylesheet" href="/app/static/language.css">
+<script src="/app/static/language.js" defer></script>
+<script src="/app/static/app.js" defer></script>
+</head>
+<body class="{% block body_class %}{% endblock %}">
+<a class="skip" href="#main">{{ t('skip') }}</a>
+<header class="top">
+ <div class="bar">
+  <a class="brand" href="{{ '/app/check' if me else '/' }}"><span class="brand-name">Ẹ̀rí</span><span class="brand-line">{{ t('brand_line') }}</span></a>
+  {% if me %}
+  <nav class="nav" aria-label="Main">
+   <a href="/app/check" {% if path.startswith('/app/check') %}aria-current="page"{% endif %}>{{ t('nav_check') }}</a>
+   <a href="/app/reports" {% if path.startswith('/app/reports') %}aria-current="page"{% endif %}>{{ t('nav_reports') }}</a>
+   <a href="/app/account" class="who" {% if path.startswith('/app/account') %}aria-current="page"{% endif %}>{{ me }}</a>
+  </nav>
+  {% endif %}
+  {% if me and path == '/app/check' %}{% include "_theme.html" %}{% endif %}
+  {% include "_language.html" %}
+ </div>
+</header>
+<main id="main" class="main">
+{% block main %}{% endblock %}
+</main>
+<footer class="foot"><p>{{ t('footer') }}</p></footer>
+{% if me %}
+<nav class="tabs" aria-label="Main">
+ <a href="/app/check" {% if path.startswith('/app/check') %}aria-current="page"{% endif %}>
+  <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="14" rx="3"/><circle cx="9" cy="10" r="1.8"/><path d="M20.5 15.5l-5-5-8 8.5"/></svg>{{ t('nav_check') }}</a>
+ <a href="/app/reports" {% if path.startswith('/app/reports') %}aria-current="page"{% endif %}>
+  <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 4.5h12M6 9.5h12M6 14.5h8M6 19.5h5"/></svg>{{ t('nav_reports') }}</a>
+ <a href="/app/account" {% if path.startswith('/app/account') %}aria-current="page"{% endif %}>
+  <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="8.5" r="3.5"/><path d="M5 20c1.2-3.6 4-5.3 7-5.3s5.8 1.7 7 5.3"/></svg>{{ t('nav_account') }}</a>
+</nav>
+{% endif %}
+</body>
+</html>

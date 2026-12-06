@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}{{ t('login_title') }}{% endblock %}
+{% block body_class %}page-login{% endblock %}
+{% block main %}
+<section class="login">
+ <h1>{{ t('login_title') }}</h1>
+ <p class="lead">{{ t('login_lead') }}</p>
+ <form method="post" action="/app/login" class="login-form">
+  <input type="hidden" name="next" value="{{ next }}">
+  <label for="key">{{ t('login_key') }}</label>
+  <div class="key-row">
+   <input id="key" name="key" type="password" autocomplete="current-password" required
+          {% if error %}aria-invalid="true" aria-describedby="key-error"{% endif %}>
+   <button type="button" class="btn quiet" data-reveal="key" data-show="{{ t('login_show') }}" data-hide="{{ t('login_hide') }}" hidden>{{ t('login_show') }}</button>
+  </div>
+  {% if error %}<p class="error" id="key-error" role="alert">{{ t(error) }}</p>{% endif %}
+  <button type="submit" class="btn primary wide">{{ t('login_button') }}</button>
+ </form>
+</section>
+{% endblock %}
