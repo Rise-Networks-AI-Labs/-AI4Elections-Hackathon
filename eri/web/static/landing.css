@@ -45,6 +45,7 @@ html:not(.js) .needs-js{display:none}
 .top{position:fixed;inset:0 0 auto;z-index:40;background:rgba(251,251,253,.72);backdrop-filter:saturate(1.8) blur(18px);-webkit-backdrop-filter:saturate(1.8) blur(18px);border-bottom:1px solid rgba(0,0,0,.06)}
 .nav{max-width:1200px;margin:0 auto;padding:0 max(20px,4vw);height:58px;display:flex;align-items:center;gap:24px}
 .brand{font:700 24px/1 var(--font);letter-spacing:-.03em;text-decoration:none}
+.nav .lang{margin-left:-12px}
 .links{display:flex;gap:4px;margin-left:auto}
 .links a{text-decoration:none;font-size:14.5px;color:var(--mut);padding:8px 12px;border-radius:999px}
 .links a:hover,.links a[aria-current=true]{color:var(--ink);background:rgba(0,0,0,.05)}
@@ -106,7 +107,7 @@ html:not(.js) .needs-js{display:none}
 .stage img{width:100%;aspect-ratio:64/42;object-fit:cover;pointer-events:none}
 .frame{position:absolute;border:3px solid #fff;border-radius:6px;box-shadow:0 0 0 9999px rgba(20,20,30,.5);cursor:grab;touch-action:none}
 .frame:active{cursor:grabbing}
-.frame::after{content:"Your crop";position:absolute;left:8px;top:8px;font-size:12px;font-weight:600;background:#fff;border-radius:999px;padding:4px 9px}
+.frame::after{content:attr(data-label);position:absolute;left:8px;top:8px;font-size:12px;font-weight:600;background:#fff;border-radius:999px;padding:4px 9px}
 .frame .h{position:absolute;width:28px;height:28px;background:#fff;border-radius:50%;box-shadow:0 2px 8px rgba(0,0,0,.3)}
 .h[data-h=nw]{left:-15px;top:-15px;cursor:nwse-resize}
 .h[data-h=ne]{right:-15px;top:-15px;cursor:nesw-resize}
@@ -233,6 +234,7 @@ footer b{color:var(--ink);font-size:18px;margin-right:8px}
  .bento{grid-template-columns:repeat(2,minmax(0,1fr))}
  .t-photo{grid-column:1/-1}
  .who{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .nav .lang{margin-right:-12px}
  .story .wrap{grid-template-columns:minmax(0,1fr);gap:56px}
  .story h2{margin-bottom:16px;font-size:clamp(28px,6vw,40px)}
  .story .txt{order:2}

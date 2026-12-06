@@ -262,9 +262,14 @@ class Settings(BaseModel):
     language: Literal["en", "pcm"]
 
 
-def _settings(who: str) -> dict:
+def saved_language(who: str) -> str | None:
+    """The language the reviewer chose, or None when they never chose one."""
     row = db.execute("SELECT language FROM reviewer_settings WHERE reviewer=?", (who,)).fetchone()
-    return {"reviewer": who, "language": row[0] if row else "en"}
+    return row[0] if row else None
+
+
+def _settings(who: str) -> dict:
+    return {"reviewer": who, "language": saved_language(who) or "en"}
 
 
 @app.get("/me/settings")

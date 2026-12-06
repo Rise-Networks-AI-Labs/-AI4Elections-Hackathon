@@ -113,13 +113,20 @@
  "language": "Language",
  "lang_en": "English",
  "lang_pcm": "Pidgin",
- "save": "Save",
- "language_saved": "Language saved.",
  "sign_out": "Sign out",
  "report_missing": "That report doesn't exist. Check the link, or open Reports.",
  "open_reports": "Open Reports",
  "check_another": "Check another",
  "footer": "Ẹ̀rí is a prototype for the #AI4Elections Hackathon 2026. It is not approved for operational electoral deployment.",
  "headline_strong_claim": "Closely resembles known claim {family}.",
- "headline_possible_claim": "Possibly resembles known claim {family}."
+ "headline_possible_claim": "Possibly resembles known claim {family}.",
+ "cam_switch": "Switch camera",
+ "cam_cancel": "Cancel",
+ "cam_view": "Live camera view",
+ "cam_denied": "Camera access is blocked. Allow the camera for this site in your browser, then press Take photo again. Or choose a photo instead.",
+ "cam_none": "No camera was found on this device. Choose a photo instead.",
+ "cam_busy": "The camera couldn't start. Close other apps that use it and try again, or choose a photo instead.",
+ "cam_insecure": "This browser only opens the camera on a secure (https) address. Choose a photo instead.",
+ "theme_light": "Switch to light mode",
+ "theme_dark": "Switch to dark mode"
 }

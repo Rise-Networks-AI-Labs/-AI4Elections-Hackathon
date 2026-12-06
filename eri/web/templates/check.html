@@ -20,7 +20,7 @@
     <p class="drop-title">{{ t('drop_title') }}</p>
     <div class="drop-actions">
      <label class="btn primary" for="file">{{ t('drop_choose') }}</label>
-     <label class="btn quiet camera" for="camera" data-camera-label hidden>{{ t('drop_camera') }}</label>
+     <button type="button" class="btn quiet" data-take-photo hidden>{{ t('drop_camera') }}</button>
     </div>
     <p class="drop-rules">{{ t('drop_rules') }}</p>
    </div>
@@ -32,9 +32,11 @@
     </div>
    </div>
    <input id="file" name="file" type="file" accept="image/jpeg,image/png,image/webp" class="vh" data-file>
-   <input id="camera" type="file" accept="image/*" capture="environment" class="vh" data-camera>
+   <input id="camera" type="file" accept="image/*" capture="environment" data-camera hidden>
   </div>
-  <p class="notice error" role="alert" data-file-error hidden>{{ t('err_not_image') }}</p>
+  <p class="notice error" role="alert" data-file-error hidden
+     data-not-image="{{ t('err_not_image') }}" data-denied="{{ t('cam_denied') }}" data-none="{{ t('cam_none') }}"
+     data-busy="{{ t('cam_busy') }}" data-insecure="{{ t('cam_insecure') }}"></p>
   <noscript><button type="submit" class="btn primary">{{ t('search_archive') }}</button></noscript>
   <div class="searching" hidden aria-live="polite">
    <p class="searching-title">{{ t('searching_archive') }}</p>
@@ -42,6 +44,14 @@
    <div class="skel-row"><div class="skel"></div><div class="skel"></div></div>
   </div>
  </form>
+ <dialog class="cam" data-cam aria-label="{{ t('cam_view') }}">
+  <video data-cam-video autoplay muted playsinline aria-label="{{ t('cam_view') }}"></video>
+  <div class="cam-bar">
+   <button type="button" class="btn quiet" data-cam-cancel>{{ t('cam_cancel') }}</button>
+   <button type="button" class="btn primary" data-cam-shoot disabled>{{ t('drop_camera') }}</button>
+   <button type="button" class="btn quiet" data-cam-switch hidden>{{ t('cam_switch') }}</button>
+  </div>
+ </dialog>
  {% else %}
  <form method="post" action="/app/check/text" class="text-form" data-searching>
   <input type="hidden" name="csrf" value="{{ csrf }}">

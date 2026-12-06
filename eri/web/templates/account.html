@@ -4,16 +4,6 @@
 <section class="account">
  <h1>{{ t('account_title') }}</h1>
  <p class="lead">{{ t('signed_in_as', who=me) }}</p>
- {% if message %}<p class="notice {{ 'error' if message.startswith('err') else '' }}" role="status">{{ t(message) }}</p>{% endif %}
- <form method="post" action="/app/account/language" class="lang-form">
-  <input type="hidden" name="csrf" value="{{ csrf }}">
-  <fieldset>
-   <legend>{{ t('language') }}</legend>
-   <label class="choice"><input type="radio" name="language" value="en" {% if lang == 'en' %}checked{% endif %}> {{ t('lang_en') }}</label>
-   <label class="choice"><input type="radio" name="language" value="pcm" {% if lang == 'pcm' %}checked{% endif %}> {{ t('lang_pcm') }}</label>
-  </fieldset>
-  <button type="submit" class="btn primary">{{ t('save') }}</button>
- </form>
  <form method="post" action="/app/logout" class="signout">
   <input type="hidden" name="csrf" value="{{ csrf }}">
   <button type="submit" class="btn quiet">{{ t('sign_out') }}</button>

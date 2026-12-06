@@ -1,0 +1,11 @@
+{# Light/dark button, on the Check page only. CSS shows the one that changes the current look; works without JavaScript. #}
+<form class="theme" method="post" action="/app/theme" data-theme-form>
+ <input type="hidden" name="csrf" value="{{ csrf }}">
+ <input type="hidden" name="next" value="{{ here }}">
+ <button type="submit" name="theme" value="light" class="to-light" aria-label="{{ t('theme_light') }}" title="{{ t('theme_light') }}">
+  <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.600 5.600l1.400 1.400M17 17l1.400 1.400M5.600 18.400L7 17M17 7l1.400-1.400"/></svg>
+ </button>
+ <button type="submit" name="theme" value="dark" class="to-dark" aria-label="{{ t('theme_dark') }}" title="{{ t('theme_dark') }}">
+  <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500z"/></svg>
+ </button>
+</form>

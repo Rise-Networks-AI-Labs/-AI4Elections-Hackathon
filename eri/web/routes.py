@@ -12,7 +12,7 @@ import os
 import secrets
 from itertools import islice
 from pathlib import Path
-from urllib.parse import quote
+from urllib.parse import quote, urlencode
 
 from fastapi import APIRouter, FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.concurrency import run_in_threadpool
@@ -23,7 +23,7 @@ from jinja2 import Environment, FileSystemLoader, select_autoescape
 from eri.api import main as api
 
 from . import views
-from .i18n import LANGS, strings, translator
+from .i18n import LANGS, demo_strings, strings, translator
 from .landing import CASES
 from .session import COOKIE, MAX_AGE, Session, Signer, csrf_ok
 
@@ -31,6 +31,10 @@ log = logging.getLogger("eri.web")
 HERE = Path(__file__).resolve().parent
 STATIC = HERE / "static"
 PAGE = 20
+LANG_COOKIE = "eri_lang"     # "en" or "pcm", nothing else; the choice of a visitor who is not signed in
+THEME_COOKIE = "eri_theme"   # "light" or "dark"
+THEMES = ("light", "dark")
+PREF_MAX_AGE = 365 * 24 * 3600
 
 CSP = ("default-src 'self'; img-src 'self' data: blob:; script-src 'self'; style-src 'self'; font-src 'self'; "
        "connect-src 'self'; form-action 'self'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'")
@@ -62,6 +66,7 @@ def install(app: FastAPI) -> None:
             response.headers["Referrer-Policy"] = "no-referrer"
             response.headers["X-Content-Type-Options"] = "nosniff"
             response.headers["X-Frame-Options"] = "DENY"
+            response.headers["Permissions-Policy"] = "camera=(self), microphone=(), geolocation=()"
             if not request.url.path.startswith("/app/static"):
                 response.headers.setdefault("Cache-Control", "no-store")   # images set their own private caching
         return response
@@ -81,16 +86,34 @@ def _lang(who: str) -> str:
     return lang if lang in LANGS else "en"
 
 
+def _page_lang(request: Request, session: Session | None) -> str:
+    """The reviewer's saved language; for a visitor, the one chosen in this browser; else English."""
+    lang = _lang(session.reviewer) if session else request.cookies.get(LANG_COOKIE)
+    return lang if lang in LANGS else "en"
+
+
+def _remember_lang(request: Request, response: Response, lang: str) -> None:
+    response.set_cookie(LANG_COOKIE, lang, max_age=PREF_MAX_AGE, httponly=True, samesite="lax",
+                        secure=request.url.scheme == "https", path="/")
+
+
+def _here(request: Request) -> str:
+    """This page's address without one-time messages, so a language change comes back to it."""
+    q = urlencode([(k, v) for k, v in request.query_params.multi_items() if k not in ("e", "m")])
+    return request.url.path + (f"?{q}" if q else "")
+
+
 def _page(request: Request, name: str, session: Session | None, status: int = 200, **ctx) -> HTMLResponse:
-    lang = _lang(session.reviewer) if session else request.query_params.get("lang", "en")
-    lang = lang if lang in LANGS else "en"
+    lang = _page_lang(request, session)
+    theme = request.cookies.get(THEME_COOKIE)
     for k in ("error", "message"):               # only known message keys from the address bar
         if ctx.get(k) and ctx[k] not in strings(lang):
             ctx[k] = ""
     html = env.get_template(name).render(
         t=translator(lang), lang=lang, me=session.reviewer if session else None,
         csrf=session.csrf if session else "", fonts=request.app.state.web_fonts,
-        path=request.url.path, **ctx)
+        path=request.url.path, here=_here(request),
+        theme=theme if theme in THEMES else "", **ctx)
     return HTMLResponse(html, status_code=status)
 
 
@@ -117,8 +140,24 @@ def _own_recent(who: str, n: int = 3) -> list[dict]:
 @landing_router.get("/", response_class=HTMLResponse)
 def landing(request: Request):
     """The public page. It reads nothing from the archive and takes no uploads: its demo runs in the browser."""
+    s = _session(request)
+    lang = _page_lang(request, s)
     return HTMLResponse(env.get_template("landing.html").render(
-        t=translator("en"), fonts=request.app.state.web_fonts, cases=CASES, note=views.NOTE))
+        t=translator(lang, landing=True), lang=lang, js=demo_strings(lang), csrf=s.csrf if s else "", here="/",
+        fonts=request.app.state.web_fonts, cases=CASES, note=views.NOTE))
+
+
+@landing_router.post("/language")
+def choose_language(request: Request, language: str = Form(""), next: str = Form(""), csrf: str = Form("")):
+    """The language menu on every page. Signed in: saved to the account (CSRF-checked). Always: the cookie."""
+    resp = _redirect("/" if next == "/" else _safe_next(next))
+    s = _session(request)
+    if language not in LANGS or (s and not csrf_ok(s, csrf)):
+        return resp
+    if s:
+        api.set_language(s.reviewer, language)
+    _remember_lang(request, resp, language)
+    return resp
 
 
 # ---------- sign in ----------
@@ -144,7 +183,12 @@ def login(request: Request, key: str = Form(""), next: str = Form("")):
     cookie, _ = request.app.state.web_signer.issue(who)
     resp = _redirect(_safe_next(next))
     resp.set_cookie(COOKIE, cookie, max_age=MAX_AGE, httponly=True, samesite="strict",
-                    secure=request.url.scheme == "https", path="/app")
+                    secure=request.url.scheme == "https", path="/")      # "/" so the landing page knows the language
+    chosen, saved = request.cookies.get(LANG_COOKIE), api.saved_language(who)
+    if saved is None and chosen in LANGS:
+        api.set_language(who, chosen)      # first choice, made before signing in
+    elif saved is not None:
+        _remember_lang(request, resp, saved)
     return resp
 
 
@@ -154,7 +198,7 @@ def logout(request: Request, csrf: str = Form("")):
     if s and not csrf_ok(s, csrf):
         raise HTTPException(403, "Bad CSRF token")
     resp = _redirect("/app/login")
-    resp.delete_cookie(COOKIE, path="/app")
+    resp.delete_cookie(COOKIE, path="/")
     return resp
 
 
@@ -312,19 +356,18 @@ def media_thumb(request: Request, item_id: int):
 # ---------- account ----------
 
 @router.get("/account", response_class=HTMLResponse)
-def account_page(request: Request, m: str = ""):
+def account_page(request: Request):
     s = _session(request)
     if not s:
         return _to_login(request)
-    return _page(request, "account.html", s, message=m)
+    return _page(request, "account.html", s)
 
 
-@router.post("/account/language")
-def account_language(request: Request, language: str = Form("en"), csrf: str = Form("")):
-    s = _session(request)
-    if not s:
-        return _to_login(request)
-    if not csrf_ok(s, csrf) or language not in LANGS:
-        return _redirect("/app/account?m=err_csrf")
-    api.set_language(s.reviewer, language)
-    return _redirect("/app/account?m=language_saved")
+@router.post("/theme")
+def choose_theme(request: Request, theme: str = Form(""), next: str = Form(""), csrf: str = Form("")):
+    """Light or dark for every /app page, kept in this browser. Until chosen, pages follow the device's setting."""
+    resp = _redirect(_safe_next(next))
+    if theme in THEMES and csrf_ok(_session(request), csrf):
+        resp.set_cookie(THEME_COOKIE, theme, max_age=PREF_MAX_AGE, httponly=True, samesite="lax",
+                        secure=request.url.scheme == "https", path="/app")
+    return resp

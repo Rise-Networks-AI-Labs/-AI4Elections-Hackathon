@@ -1,0 +1,2744 @@
+From aadd20e40a5c4852a9e96685ae6ddf414dbc6840 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Sun, 6 Dec 2026 21:59:42 +0100
+Subject: [PATCH] Add the web review screen (B3)
+
+Jinja pages under /app served by the API: sign in with a reviewer key,
+check a photo or a caption, report with side-by-side evidence and
+numbered matched points, decisions by the submitting reviewer, reports
+list, account and language (English, Pidgin draft). Reuses the API's
+submit, decision and settings functions. Signed session cookie, CSRF,
+strict CSP. Styled after the landing page. Docs, brief and tests.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01HuyWtXcAkZiv9PEATWrEBb
+---
+ .env.example                   |   7 +-
+ AGENTS.md                      |   7 +-
+ README.md                      |  40 ++++-
+ docs/BUILD_PLAN.md             |   2 +-
+ docs/FRONTEND_BRIEF.md         | 247 ++++++++++++++++++++++++++
+ docs/MODEL_CARD.md             |   2 +-
+ docs/SAFETY_AND_LIMITATIONS.md |   2 +-
+ docs/SUBMISSION_CHECKLIST.md   |   2 +-
+ eri/api/main.py                |  45 ++++-
+ eri/web/__init__.py            |   5 +
+ eri/web/i18n.py                |  36 ++++
+ eri/web/i18n/en.json           | 125 +++++++++++++
+ eri/web/i18n/pcm.json          | 125 +++++++++++++
+ eri/web/routes.py              | 316 +++++++++++++++++++++++++++++++++
+ eri/web/session.py             |  66 +++++++
+ eri/web/static/app.css         | 288 ++++++++++++++++++++++++++++++
+ eri/web/static/app.js          | 110 ++++++++++++
+ eri/web/static/fonts.css       |   5 +
+ eri/web/static/fonts/README.md |  15 ++
+ eri/web/templates/account.html |  22 +++
+ eri/web/templates/base.html    |  41 +++++
+ eri/web/templates/check.html   |  75 ++++++++
+ eri/web/templates/login.html   |  20 +++
+ eri/web/templates/missing.html |   8 +
+ eri/web/templates/report.html  | 139 +++++++++++++++
+ eri/web/templates/reports.html |  35 ++++
+ eri/web/views.py               | 212 ++++++++++++++++++++++
+ requirements.txt               |   1 +
+ tests/test_web.py              | 236 ++++++++++++++++++++++++
+ tests/test_web_views.py        | 160 +++++++++++++++++
+ 30 files changed, 2379 insertions(+), 15 deletions(-)
+ create mode 100644 docs/FRONTEND_BRIEF.md
+ create mode 100644 eri/web/__init__.py
+ create mode 100644 eri/web/i18n.py
+ create mode 100644 eri/web/i18n/en.json
+ create mode 100644 eri/web/i18n/pcm.json
+ create mode 100644 eri/web/routes.py
+ create mode 100644 eri/web/session.py
+ create mode 100644 eri/web/static/app.css
+ create mode 100644 eri/web/static/app.js
+ create mode 100644 eri/web/static/fonts.css
+ create mode 100644 eri/web/static/fonts/README.md
+ create mode 100644 eri/web/templates/account.html
+ create mode 100644 eri/web/templates/base.html
+ create mode 100644 eri/web/templates/check.html
+ create mode 100644 eri/web/templates/login.html
+ create mode 100644 eri/web/templates/missing.html
+ create mode 100644 eri/web/templates/report.html
+ create mode 100644 eri/web/templates/reports.html
+ create mode 100644 eri/web/views.py
+ create mode 100644 tests/test_web.py
+ create mode 100644 tests/test_web_views.py
+
+diff --git a/.env.example b/.env.example
+index bc01fc4..adc4433 100644
+--- a/.env.example
++++ b/.env.example
+@@ -12,6 +12,9 @@ ERI_API_URL=http://127.0.0.1:8000
+ # Who may use the bot: telegram_user_id:reviewer_name, comma separated. Each name needs an
+ # ERI_REVIEWER_KEYS entry. An unregistered user who messages the bot is told their id.
+ ERI_BOT_USERS=
+-# Public address of the web review screen (build plan B3). Leave empty until it exists; when set, bot
+-# replies include a "View in browser" link.
++# Public address of the API that serves the web review screen at /app (e.g. http://127.0.0.1:8000).
++# When set, bot replies include a "View in browser" link.
+ ERI_PUBLIC_URL=
++# Signs the web review screen's sign-in cookie. Use a long random string; never commit the real one.
++# Without it a random secret is used and every sign-in ends when the server restarts.
++ERI_SESSION_SECRET=
+diff --git a/AGENTS.md b/AGENTS.md
+index d4c1b14..dc4c0f8 100644
+--- a/AGENTS.md
++++ b/AGENTS.md
+@@ -117,6 +117,9 @@ eri/
+     known.py      loads them; SOURCE (commit, date, licence)
+     embed.py      paraphrase-multilingual-MiniLM-L12-v2 via ONNX Runtime; one-time download to ERI_MODELS
+     match.py      char 3-5-gram TF-IDF (wording) + embeddings (meaning); labels from thresholds.json
++  web/            web review screen at /app (docs/FRONTEND_BRIEF.md): routes.py (pages, media, security
++                  headers), views.py (report -> page data, pure), session.py (signed cookie, CSRF),
++                  i18n/ (en, pcm screen strings; report sentences come from bot/strings), templates/, static/
+   bot/            Telegram bot (long polling) -> POST /submit, POST /claims/match, decisions by button;
+                   private chats, allow-listed users only; strings/en.json + strings/pcm.json
+   collect/        archive collector: public fact-check pages -> data/manifest.csv + data/images/
+@@ -210,8 +213,8 @@ losing recall or speed past ~3,000 items.
+    Nigerian Pidgin (a per-user language choice, stored only as the reviewer's setting); video once
+    item 6 exists; a link to the review screen once item 4 exists. Keep it thin. No phone numbers
+    or profiles stored.
+-4. **Web review UI (3–5 Dec):** side-by-side view, top 5 candidates, separate signals,
+-   confirm/reject, works on a slow connection.
++4. **Web review UI (3–5 Dec):** built (`feat/web-review`, `eri/web/`): side-by-side view, top 5
++   candidates, separate signals, confirm/reject, works without JavaScript and on a slow connection.
+ 5. **Multilingual caption/claim matching (4–6 Dec)**: built (`feat/claim-matching`, `eri/claims/`);
+    numbers wait for the native-speaker review of the Pidgin test texts. On the organisers'
+    `misinformation_claims_synthetic.jsonl`: TF-IDF baseline, then multilingual sentence
+diff --git a/README.md b/README.md
+index 6851c0c..cac86fe 100644
+--- a/README.md
++++ b/README.md
+@@ -34,7 +34,9 @@ These follow the organisers' templates in
+ 
+ Prototype. Image matching, caption and claim matching, the evaluation tools, the 24-hour upload deletion
+ job, a review API, the archive collector and a Telegram bot (photos and text; private chats, allow-listed
+-reviewers; replies in English or Nigerian Pidgin; Confirm and Reject buttons) are in the repository. Video and the web review screen are not built yet. The
++reviewers; replies in English or Nigerian Pidgin; Confirm and Reject buttons) and a web review screen
++(`/app`: side-by-side evidence with matched points, decisions, reports list, English or Pidgin) are in the
++repository. Video is not built yet. The
+ EC8A comparator was dropped for the submission.
+ 
+ Claim matching searches the organisers' 207 synthetic claims (16 claim families). On 72 synthetic test
+@@ -192,14 +194,44 @@ are always searched.
+ The bot answers only users in `ERI_BOT_USERS`, and only in private chats; group messages are ignored.
+ It stores nothing about Telegram users, and the token is redacted from its logs. Photos and text only for now.
+ 
++## Review screen
++
++The web review screen is served by the API at `/app` (spec: `docs/FRONTEND_BRIEF.md`).
++
++1. Set `ERI_SESSION_SECRET` in `.env` to a long random string (`python -c "import secrets; print(secrets.token_urlsafe(32))"`).
++2. Start the API: `uvicorn eri.api.main:app`, then open <http://127.0.0.1:8000/app>.
++3. Sign in with a reviewer key from `ERI_REVIEWER_KEYS`.
++
++| Page | What it does |
++|---|---|
++| Check | Send a photo (choose, drop, paste or take one) or a caption or claim |
++| Report | Label, summary, archive size and date, and the note; your copy and the archive image side by side with numbered matched points (point 2 on one is point 2 on the other); each signal on its own; Confirm or "None of these match" for the reviewer who sent the item; the other candidates |
++| Reports | Every check by the team, newest first, filtered by decision status |
++| Account | Language (English or Pidgin) and sign out |
++
++How it is built: Jinja templates in `eri/web/templates`, one CSS file and one small script in
++`eri/web/static`; no framework, no build step, no CDN. Pages work without JavaScript; the script adds drag
++and drop, paste, previews and the matched-points overlay. The pages call the same functions as the API
++(`submit_image`, `submit_claim`, `record_decision`), so the decision rules, the learn step and the audit log
++are identical. Sign-in sets a signed, HttpOnly, SameSite=Strict cookie holding only the reviewer name (12-hour
++expiry); every form carries a CSRF token; `/app` responses send a strict Content-Security-Policy,
++`Referrer-Policy: no-referrer` and `X-Frame-Options: DENY`. A submitted image is served only to the reviewer
++who sent it and only until the 24-hour deletion; archive images are shown only as 320 px thumbnails.
++The interface follows the landing page's look (Be Vietnam Pro, indigo and highlighter yellow); add the
++font files as `eri/web/static/fonts/README.md` describes, otherwise the system font is used.
++
++Set `ERI_PUBLIC_URL` (for example `http://127.0.0.1:8000`) so Telegram replies link to the report here.
++
+ ## Accessibility and languages
+ 
+ Image matching has no language. Fact-checkers can use Ẹ̀rí from a Telegram chat (plain-text replies, no web page to load); replies are in English or Nigerian
+ Pidgin (`/language`; the Pidgin strings were reviewed by Ogundokun EL Mustapha Abimbola (Team Ẹ̀rí) on 5 Dec 2026). Caption and claim
+ matching accepts English, Nigerian Pidgin and mixed English–Pidgin text and is measured per language on
+-synthetic text; Hausa, Yoruba and Igbo are not tested. Planned for submission: a review screen that works on
+-a slow connection.
+-`[fill in: what is built and measured at submission, and WCAG status]`
++synthetic text; Hausa, Yoruba and Igbo are not tested. The web review screen works at 360 px and up, with
++the keyboard and without JavaScript, follows the system's light or dark setting and reduced-motion setting,
++and offers English or Pidgin (the Pidgin screen strings are a draft awaiting native-speaker review). Pages
++load one CSS file (about 19 KB) and one script (about 5 KB).
++`[fill in: WCAG 2.2 AA check of the review screen (contrast, keyboard, screen reader) and who did it]`
+ 
+ ## Team and contributions
+ 
+diff --git a/docs/BUILD_PLAN.md b/docs/BUILD_PLAN.md
+index 5487c76..ecd710b 100644
+--- a/docs/BUILD_PLAN.md
++++ b/docs/BUILD_PLAN.md
+@@ -279,7 +279,7 @@ The agent assists; the user does these:
+ | Real eval, baseline, intervals, negatives review | Done | PR #4 | 95% vs 33% baseline; false strong 0.6% |
+ | B1 Claim matching | Done | PR #5 | 16 families; ONNX MiniLM + char TF-IDF; Pidgin reviewed 4 Dec; recall@1 94% (87–98%) vs 83% baseline; pcm 88% (64–96%); 0 wrong strong |
+ | B2 Bot upgrade | Built; waiting at ⏸ (Pidgin strings review) | `feat/bot-review` | Confirm N / Reject: none match; API: submitter-only (403), claim decisions logged with family_id, /me/settings; replies in en/pcm; photo + caption = two replies |
+-| B3 Web review screen | Not started | | |
++| B3 Web review screen | Built; waiting at ⏸ (screenshots reviewed; Pidgin screen strings need review) | `feat/web-review` | `/app`: sign in, check photo or text, report with side-by-side matched points, decisions, reports list, account; no HTMX (plain forms + 5 KB script); CSP, CSRF, signed cookie |
+ | B4 Video keyframes | Not started | | |
+ | B5 Freeze and docs | Not started | | |
+ | B6 Submission | Not started | | |
+diff --git a/docs/FRONTEND_BRIEF.md b/docs/FRONTEND_BRIEF.md
+new file mode 100644
+index 0000000..4078f9f
+--- /dev/null
++++ b/docs/FRONTEND_BRIEF.md
+@@ -0,0 +1,247 @@
++# Ẹ̀rí review screen: frontend brief
++
++Save as `docs/FRONTEND_BRIEF.md`. AGENTS.md rules always win over this brief.
++
++## Goal
++
++A web review screen that a fact-checker can use one-handed on a phone in a busy election-day situation
++room, and that looks sharp on a laptop at Demo Day. It's calm, fast and obvious. It is **not** a
++marketing site, a dashboard or a single-page app.
++
++Success test: a first-time reviewer submits an image, understands the report and confirms a match in
++under 60 seconds, on a 360 px phone and on a 1440 px laptop, without being told how.
++
++## Stack (keep it boring)
++
++- Served by the existing FastAPI app under `/app`. Jinja2 templates in `eri/web/templates/`, static files in
++  `eri/web/static/`. No separate frontend project, no Node, no build step.
++- HTMX for the few dynamic bits (submit, decide), **vendored** (no CDN). Every page must still work with
++  JavaScript off (forms post normally), with HTMX as progressive enhancement.
++- One hand-written CSS file with design tokens as CSS custom properties. No Tailwind, no CSS framework,
++  no icon font. Inline SVG icons, at most about 8 of them.
++- One small vanilla JS file (under 3 KB) for the overlay toggle, drag and drop, paste and image preview.
++- **Budget per page:** CSS under 20 KB, own JS under 3 KB, HTMX about 16 KB gzipped, no web fonts.
++
++## Part 1: backend pieces the UI needs
++
++Check `main` first. If `feat/evidence-and-learn` has already merged, skip whatever exists.
++
++1. **Thumbnails:** one JPEG per archive item, longest side at most 320 px, stored under the archive
++   directory, plus a backfill command for existing items. Never serve original archive images.
++2. **Matched points:** for each candidate, return the inlier pairs as normalised coordinates (0–1) in
++   query space and archive space. Cap at 60 pairs, chosen spread across the image.
++3. **Learn loop:** a `confirm` decision adds the query to the archive under the reviewer's name, logged in
++   `audit_log`. A `reject` adds nothing. Once a report has a decision, it cannot be decided again.
++4. **Image routes (signed-in only):**
++   - `/app/media/upload/{report_id}`: the uploaded image, only for the reviewer who submitted it, only
++     until the 24-hour deletion. Afterwards return 410, and the page shows "Upload deleted after 24 hours".
++   - `/app/media/thumb/{item_id}`: an archive thumbnail.
++   - Both send `Cache-Control: private` and `X-Content-Type-Options: nosniff`.
++
++## Information architecture
++
++```
++/app/login            sign in with a reviewer API key
++/app                  -> redirects to /app/submit
++/app/submit           check an image (the home screen)
++/app/reports          recent reports (20 per page)
++/app/reports/{id}     one report: the evidence and the decision
++```
++
++Top bar on every signed-in page: the wordmark "Ẹ̀rí" (it links to Submit), then "Check an image",
++"Reports", the reviewer's name and "Sign out". On screens under 640 px, the navigation becomes a bottom
++tab bar (Check, Reports, Account) that the thumb can reach. No hamburger menu.
++
++## Screens
++
++### 1. Sign in
++
++A centred card at most 400 px wide: the wordmark, one line ("Evidence for fact-checkers. A person decides."),
++an "API key" password field with a show/hide toggle, a "Sign in" button and the error "That key isn't
++recognised." The key goes into a signed, HttpOnly, Secure, SameSite=Strict session cookie (secret from
++`ERI_SESSION_SECRET`). The key never appears in a URL or in the HTML. Sessions expire after 12 hours.
++
++### 2. Check an image (home)
++
++```
++┌───────────────────────────────────────────────┐
++│  Check an image                               │
++│  ┌─────────────────────────────────────────┐  │
++│  │   Drop an image here, paste it, or      │  │
++│  │   [ Choose image ]   [ Take photo ]     │  │  <- "Take photo" on mobile only
++│  └─────────────────────────────────────────┘  │
++│  JPEG, PNG or WebP, up to 15 MB. Deleted      │
++│  after 24 hours.                              │
++│                                               │
++│  Recent: [thumb] strong · 2 min ago  …        │  <- the reviewer's last 3 reports
++└───────────────────────────────────────────────┘
++```
++
++- The drop zone takes drag and drop, paste with Ctrl/Cmd+V, file pick and the camera
++  (`accept="image/*" capture="environment"`).
++- After an image is picked, show a preview with "Search archive" and "Choose another".
++- While searching, show a progress state with "Searching the archive…" and a skeleton of the report.
++  Never a blank spinner. Then redirect to the report.
++- Errors in plain words: "That file isn't an image we can read.", "That file is over 15 MB.",
++  "The search didn't finish. Try again in a minute."
++
++### 3. Report (the screen that matters most)
++
++```
++DESKTOP (≥ 1024 px)
++┌───────────────────────────────────────────────────────────────┐
++│ [label pill: Strong match]                                    │
++│ Seen before: Premium Times, 17 Jul 2022.            (summary) │
++│ Archive: 736 items, updated 27 Nov 2026 · 1.5 s · #a91f       │
++│ This tool reports evidence. A person decides.                 │
++├───────────────────────────────────────────────────────────────┤
++│ Candidate 1 of 5                       [Show matched points ◉]│
++│ ┌──────────────────────┐  ┌──────────────────────┐            │
++│ │  Submitted copy      │  │  Archive image       │            │
++│ │  (points overlay)    │  │  (points overlay)    │            │
++│ └──────────────────────┘  └──────────────────────┘            │
++│ Matched points 142 · Spread 41% · Hash distance 19 · Mirrored │
++│ CDD Fact Check · 17 Jul 2022 · "Video of governor…"  ↗ Source │
++│ [ Confirm match ]  [ Reject ]                                 │
++├───────────────────────────────────────────────────────────────┤
++│ Other candidates                                              │
++│ 2  possible  Dubawa · 3 Mar 2024     38 · 12% · 7   [View]    │
++│ 3  not_found …                                                │
++└───────────────────────────────────────────────────────────────┘
++
++MOBILE (< 640 px): same order, stacked. The two images become a segmented
++control [Submitted | Archive | Both]; "Both" shows them stacked. The signals
++wrap as chips. Confirm and Reject sit in a sticky bottom bar on the open candidate.
++```
++
++- The **header** always carries everything rule 3 requires: label, summary, archive size and updated date,
++  the note. Repeat the note in the page footer.
++- **Candidates:** the best strong or possible candidate opens by default. Others are compact rows; "View"
++  opens a row in place (HTMX swap, no page load). `not_found` rows show only the outlet, date and signals.
++- **Side by side:** both images sit in boxes of the same height, `object-fit: contain`, on a neutral
++  checkerboard background so crops and padding are visible.
++- **Matched points:** an SVG overlay on both images, small circles at each point in the same colour,
++  numbered on hover/focus, so point 7 on the left is point 7 on the right. Toggle it with "Show matched
++  points" (on by default; the choice is remembered in localStorage). Don't draw lines across the gap
++  between the images; they turn into noise on mobile.
++- **Signals:** always three separate values with plain labels and a tooltip or footnote saying what each
++  one means. Never combine them into one score, a bar or a percentage "confidence".
++- **Decision:** "Confirm match" (primary) and "Reject" (secondary). After a click, the area changes to
++  "Confirmed by Mustapha · 21:45" or "Rejected by …", and the buttons are gone. Undo is out of scope; say
++  so in a small note: "Decisions are logged. Ask an admin to reverse one."
++- **Not found:** one calm panel: "Not found in archive of 736 items." plus "This doesn't mean the image
++  is new or authentic." and a "Check another image" button.
++
++### 4. Reports
++
++A table on desktop and cards on mobile, showing the time, a thumbnail of the upload (if it still exists),
++the label pill, the best candidate's outlet and date, the status (Unconfirmed, Confirmed by X, Rejected by
++X) and who submitted it. Filter chips: All, Needs decision, Confirmed, Rejected. 20 per page with
++"Load more" (HTMX). Empty state: "No reports yet. Check an image to start."
++
++## Visual design
++
++Direction: **an evidence desk.** Calm and exact, like a good newsroom tool or a forensic viewer. The
++images are the hero; the interface stays quiet around them.
++
++- **Colour:** a near-white paper surface and near-black ink, with one accent, deep indigo (#3B3F9E or
++  similar), for primary actions, focus and links. Dark mode follows `prefers-color-scheme`.
++- **Label colours must not mean true or false.** No red/green verdict semantics anywhere.
++  - `strong`: solid ink pill, white text.
++  - `possible`: outlined pill in amber ink.
++  - `not_found`: neutral grey outline.
++  - Each pill also carries its word, so colour is never the only cue.
++- **Nonpartisan:** avoid colour schemes tied to Nigerian parties. No green and white, no flags, no
++  party-like palettes, no political imagery anywhere in the interface.
++- **Type:** the system font stack (no download). Sizes on a modular scale: 14, 16, 20, 24, 32.
++  Tabular numerals (`font-variant-numeric: tabular-nums`) for signals, dates and counts. Body line height
++  1.5; line length at most 70 characters.
++- **Space and shape:** a 4 px spacing grid, 8 px radius for controls, 12 px for cards, hairline 1 px
++  borders, no shadows except one subtle shadow on the sticky mobile action bar. No gradients.
++- **Motion:** 150 ms fades and slides only, and none when `prefers-reduced-motion` is set.
++- **Wordmark:** the text "Ẹ̀rí" in the system font at weight 700, with correct diacritics. No logo
++  illustration.
++
++## Responsiveness
++
++Mobile first. Breakpoints at 640 px and 1024 px; the content's maximum width is 1200 px. Test at 360,
++390, 768, 1024, 1280 and 1440 px, in portrait and landscape:
++- no horizontal scrolling;
++- touch targets at least 44 × 44 px;
++- the action bar never covers content;
++- images never overflow.
++
++## Accessibility (WCAG 2.2 AA)
++
++- Semantic landmarks (header, nav, main, footer), one h1 per page, a "skip to content" link.
++- Every control labelled; visible focus ring (2 px accent outline, 2 px offset); keyboard order matches
++  the visual order; the overlay toggle is a real button with `aria-pressed`.
++- Contrast at least 4.5:1 for text and 3:1 for UI parts, in both themes.
++- Alt text: "Submitted copy", "Archive image from CDD Fact Check, 17 Jul 2022". The SVG points are
++  `aria-hidden`, and a visible sentence states the matched-point count.
++- Status updates (searching, decided) are announced through an `aria-live="polite"` region.
++
++## Language
++
++- All interface strings live in one file per language: `eri/web/i18n/en.json` and `pcm.json`.
++- A language switch (English | Pidgin) sits in the account menu and is remembered in the session.
++- Pidgin strings are marked "needs native-speaker review" in the pull request.
++- In both languages, the labels `strong`, `possible` and `not_found`, the signal names, and the note
++  "This tool reports evidence. A person decides." stay identical, and the wording rules apply.
++
++## Security
++
++- CSRF token on every POST form (HTMX sends it as a header).
++- A strict Content-Security-Policy: `default-src 'self'; img-src 'self' data:; script-src 'self';
++  style-src 'self'; frame-ancestors 'none'`. No inline scripts and no inline styles; the SVG overlay uses
++  attributes, not style strings.
++- `Referrer-Policy: no-referrer` (so source links don't leak report URLs) and `X-Frame-Options: DENY`.
++- Outbound source links open with `rel="noopener noreferrer"`.
++- Titles and descriptions from the archive are escaped (Jinja autoescape) and passed through
++  `strip_verdict` again before display.
++
++## Telegram link
++
++In the bot's reply, add "View in browser: <ERI_PUBLIC_URL>/app/reports/{id}". Add `ERI_PUBLIC_URL` and
++`ERI_SESSION_SECRET` to `.env.example`.
++
++## Tests (synthetic data only)
++
++- Every `/app` page except login redirects when signed out; the API key never appears in rendered HTML.
++- The report page contains every rule-3 element; `not_found` wording is exact; no verdict words in any
++  rendered page in either language (reuse the `eri/wording.py` checks).
++- Confirm writes `audit_log` once, adds exactly one archive item under the reviewer's name, and a second
++  confirm is refused; reject adds nothing.
++- A reviewer can't load another reviewer's upload (403); an expired upload returns 410.
++- CSRF is enforced; the CSP header is present; pages render and forms work without JavaScript.
++- Pidgin and English JSON files have the same keys.
++
++## Definition of done
++
++- `ruff check .` and `pytest -q` pass; CI is green.
++- Screenshots at 390 px and 1440 px, light and dark, of Submit, Report (strong), Report (not found) and
++  Reports are in the PR description. Use synthetic scenes or TEST SAMPLE copies only, never real archive
++  images.
++- A manual keyboard-only run-through works.
++- README section "Review screen" (how to run it and sign in); `docs/SUBMISSION_CHECKLIST.md` ticked;
++  `docs/MODEL_CARD.md` "Interfaces" updated.
++- Never read or commit `data/` or `.env`.
++
++## Decisions taken when building (feat/web-review, 6 Dec 2026)
++
++Where the build differs from this brief, on purpose:
++
++- **Look:** follows the team's landing page instead of the "evidence desk" palette above: Be Vietnam Pro,
++  paper white, ink, indigo `#4B4FF0` for actions and `strong`, highlighter yellow `#FFD84D` for evidence
++  (matched points) and the `possible` label, lavender `#EEF0FF` for the evidence stage. Still no red/green
++  verdict colours and no party-like palettes; every label also shows its word.
++- **No HTMX.** Plain forms with redirects do everything; one small script (about 5 KB, over the 3 KB
++  budget) adds drag and drop, paste, previews, the searching state and the matched-points overlay. This
++  removes a vendored dependency and keeps every page working without JavaScript.
++- **Matched points** are drawn as numbered highlighter dots placed by the script (CSP forbids inline
++  styles), not SVG, so they stay round on any image shape. Up to 12 are drawn, chosen spread out.
++- **Fonts** are self-hosted only when the files are added (`eri/web/static/fonts/README.md`); otherwise the
++  system font is used. No font CDN, because of the Content-Security-Policy.
++- **Account** is its own page (language, sign out) instead of a menu, so it works without JavaScript and is
++  the third tab on phones.
++- **Claim reports** were added (text check), since claim matching (B1) was merged first.
+diff --git a/docs/MODEL_CARD.md b/docs/MODEL_CARD.md
+index 09e0c17..92c992c 100644
+--- a/docs/MODEL_CARD.md
++++ b/docs/MODEL_CARD.md
+@@ -13,7 +13,7 @@
+ | Track and problem statement | Track 1, AI and Trustworthy Electoral Information. 1B (claim matching), extended from text to images and video, following 1D's principle of guiding verification "rather than issuing a fake/real verdict" |
+ | Type | Image matching: classical computer vision, no neural network. Claim matching: character n-gram TF-IDF plus a pretrained multilingual sentence-embedding model, used as published (no training or fine-tuning by the team) |
+ | Components | pHash and dHash; an LSH index of ORB descriptors that shortlists candidates in large archives; ORB local features; brute-force matching with a ratio test; RANSAC homography and a plausibility check; suppression of features shared across many archive images; a spread check; a search of the mirrored image. Claim matching (`eri/claims/`): character 3–5-gram TF-IDF (wording similarity) and `sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2` run locally through ONNX Runtime (meaning similarity), against 207 known claim texts in 16 claim families |
+-| Interfaces | FastAPI service with per-reviewer keys (`POST /submit` for images, `POST /claims/match` for text); Telegram bot (private chats, allow-listed reviewers, replies in English or Nigerian Pidgin by the reviewer's choice): a photo runs image matching, a text message runs claim matching, a photo with a caption runs both; Confirm and Reject buttons record the submitting reviewer's decision |
++| Interfaces | FastAPI service with per-reviewer keys (`POST /submit` for images, `POST /claims/match` for text); Telegram bot (private chats, allow-listed reviewers, replies in English or Nigerian Pidgin by the reviewer's choice): a photo runs image matching, a text message runs claim matching, a photo with a caption runs both; Confirm and Reject buttons record the submitting reviewer's decision; web review screen at `/app` (sign-in with a reviewer key, side-by-side evidence with numbered matched points, decisions by the submitting reviewer only, reports list, English or Pidgin) |
+ | Planned components | Video keyframe matching; an EC8A comparator on synthetic sheets only |
+ | Version and date | 0.4 prototype, `[fill in: version and date at submission]` |
+ | Authors | Team Ẹ̀rí. Lead: Mustopha Hammed. Second member: Ogundokun EL Mustapha Abimbola `[fill in: confirm organiser approval]` |
+diff --git a/docs/SAFETY_AND_LIMITATIONS.md b/docs/SAFETY_AND_LIMITATIONS.md
+index 8c860d7..cd5f3c6 100644
+--- a/docs/SAFETY_AND_LIMITATIONS.md
++++ b/docs/SAFETY_AND_LIMITATIONS.md
+@@ -55,7 +55,7 @@
+   deleted after 24 hours.
+ - **Lawful basis:** `[fill in: agreed with the legal/data-protection mentor]`.
+ - **Minimisation and retention:** 24-hour upload deletion; no original images in the product.
+-- **Access controls:** per-reviewer API keys in the prototype; real logins with hashed credentials **planned**.
++- **Access controls:** per-reviewer API keys in the prototype. The web review screen exchanges the key once for a signed, HttpOnly, SameSite=Strict session cookie (12 hours) holding only the reviewer name, with CSRF tokens on every form and a strict Content-Security-Policy; a submitted image is shown only to the reviewer who sent it. Real logins with hashed credentials **planned**.
+ - **Nigeria Data Protection Act 2023:** minimisation, purpose limitation, retention limits, access control.
+ 
+ ## 4. Known limitations
+diff --git a/docs/SUBMISSION_CHECKLIST.md b/docs/SUBMISSION_CHECKLIST.md
+index 360d9fe..f074638 100644
+--- a/docs/SUBMISSION_CHECKLIST.md
++++ b/docs/SUBMISSION_CHECKLIST.md
+@@ -60,7 +60,7 @@ Tick items here as they land, in the same pull request as the work.
+ - [x] 8 strong negatives reviewed (team, 2 Dec 2026): 7 reused photos removed, 1 wrong `strong`; recorded
+       in `EVALUATION_REPORT.md` section 8
+ - [x] Confirmed items added to the archive (learn loop), logged as `archive_add`
+-- [ ] Web review screen
++- [x] Web review screen (`/app`; Pidgin screen strings await native-speaker review)
+ - [x] Caption and claim matching, per language (`feat/claim-matching`: API `POST /claims/match`, bot text
+       messages and photo captions; Pidgin test texts reviewed 4 Dec 2026; recall@1 94% (87–98%) vs 83%
+       wording-only baseline, see `EVALUATION_REPORT.md`)
+diff --git a/eri/api/main.py b/eri/api/main.py
+index bea984a..5928fa2 100644
+--- a/eri/api/main.py
++++ b/eri/api/main.py
+@@ -12,6 +12,7 @@ GET  /items/{id}/thumbnail    small JPEG preview of an archive item, for the sid
+ POST /claims/match            match a caption or claim text against the known claims (eri.claims). The text
+                               is kept in uploads/<id>.txt, so it is deleted after 24 hours like images; the
+                               stored report holds only the candidates.
++GET  /app/...                 the web review screen for signed-in reviewers (eri.web, docs/FRONTEND_BRIEF.md)
+ GET  /me/settings             the calling reviewer's settings ({"language": "en" | "pcm"})
+ PUT  /me/settings             change them. Stored against the reviewer name only, never a Telegram profile.
+ 
+@@ -102,7 +103,11 @@ def _audit(who: str, rid: str, item_id: int | None, decision: str, note: str, fa
+ 
+ @app.post("/submit")
+ async def submit(file: UploadFile = File(...), who: str = Depends(reviewer)):
+-    raw = await file.read()
++    return submit_image(await file.read(), who)
++
++
++def submit_image(raw: bytes, who: str) -> dict:
++    """Match an uploaded image and store the report. Shared by POST /submit and the web review screen."""
+     if len(raw) > MAX_BYTES:
+         raise HTTPException(413, "File too large")
+     try:
+@@ -137,6 +142,11 @@ class Decision(BaseModel):
+ 
+ @app.post("/reports/{rid}/decision")
+ def decide(rid: str, d: Decision, who: str = Depends(reviewer)):
++    return record_decision(rid, d, who)
++
++
++def record_decision(rid: str, d: Decision, who: str) -> dict:
++    """One decision per report, even when two arrive at once. Shared by the API and the web screen."""
+     with _DECIDE_LOCK:
+         return _decide(_clean_id(rid), d, who)
+ 
+@@ -179,6 +189,8 @@ def _decide(rid: str, d: Decision, who: str) -> dict:
+                f"submitted image added as item {added}; confirmed as matching item {d.item_id}")
+     report["status"] = "confirmed" if d.decision == "confirm" else "rejected"
+     report["decided_by"] = who
++    if d.decision == "confirm":
++        report["confirmed_item_id"] = d.item_id
+     if added is not None:
+         report["added_item_id"] = added
+     db.execute("UPDATE reports SET report=? WHERE id=?", (json.dumps(report), rid))
+@@ -223,7 +235,12 @@ def claims_matcher() -> ClaimMatcher:
+ 
+ @app.post("/claims/match")
+ def claims_match(body: ClaimText, who: str = Depends(reviewer)):
+-    text = body.text.strip()
++    return submit_claim(body.text, who)
++
++
++def submit_claim(text: str, who: str) -> dict:
++    """Match a caption or claim text and store the report. Shared by POST /claims/match and the web screen."""
++    text = (text or "").strip()[:MAX_CHARS]
+     if not text:
+         raise HTTPException(422, "Empty text")
+     rid = uuid.uuid4().hex
+@@ -252,7 +269,29 @@ def get_settings(who: str = Depends(reviewer)):
+ 
+ @app.put("/me/settings")
+ def put_settings(s: Settings, who: str = Depends(reviewer)):
++    return set_language(who, s.language)
++
++
++def set_language(who: str, language: str) -> dict:
+     db.execute("INSERT INTO reviewer_settings (reviewer, language) VALUES (?, ?) "
+-               "ON CONFLICT(reviewer) DO UPDATE SET language=excluded.language", (who, s.language))
++               "ON CONFLICT(reviewer) DO UPDATE SET language=excluded.language", (who, language))
+     db.commit()
+     return _settings(who)
++
++
++def _reports_for_web(limit: int, offset: int) -> list[tuple[str, str, str, dict]]:
++    """Newest reports first: (id, submitting reviewer, created_at, report)."""
++    rows = db.execute("SELECT id, reviewer, created_at, report FROM reports ORDER BY created_at DESC, rowid DESC "
++                      "LIMIT ? OFFSET ?", (limit, offset)).fetchall()
++    return [(r[0], r[1], r[2], json.loads(r[3])) for r in rows]
++
++
++def _report_row(rid: str) -> tuple[str, str, dict] | None:
++    row = db.execute("SELECT reviewer, created_at, report FROM reports WHERE id=?", (_clean_id(rid),)).fetchone()
++    return (row[0], row[1], json.loads(row[2])) if row else None
++
++
++# The web review screen (eri/web). Imported last: it uses the functions above.
++from eri.web.routes import install as _install_web  # noqa: E402
++
++_install_web(app)
+diff --git a/eri/web/__init__.py b/eri/web/__init__.py
+new file mode 100644
+index 0000000..57d1781
+--- /dev/null
++++ b/eri/web/__init__.py
+@@ -0,0 +1,5 @@
++"""The web review screen: Jinja templates served by the FastAPI app under /app.
++
++Spec: docs/FRONTEND_BRIEF.md. Pages work without JavaScript (plain forms and redirects); eri/web/static/app.js
++adds drag and drop, paste, previews and the matched-points overlay.
++"""
+diff --git a/eri/web/i18n.py b/eri/web/i18n.py
+new file mode 100644
+index 0000000..4177f45
+--- /dev/null
++++ b/eri/web/i18n.py
+@@ -0,0 +1,36 @@
++"""Interface strings in English and Nigerian Pidgin.
++
++Screen strings live in eri/web/i18n/<lang>.json. Report sentences (summaries, "Archive searched…", the decision
++alerts) come from the bot's files, eri/bot/strings/<lang>.json, so Telegram and the web say the same thing.
++In both languages the labels (strong, possible, not_found), the signal names and the note
++"This tool reports evidence. A person decides." stay the same (AGENTS.md rules 1-3).
++"""
++from __future__ import annotations
++
++import json
++from functools import cache
++from pathlib import Path
++
++LANGS = ("en", "pcm")
++WEB_DIR = Path(__file__).resolve().parent / "i18n"
++BOT_DIR = Path(__file__).resolve().parents[1] / "bot" / "strings"
++
++
++@cache
++def strings(lang: str) -> dict[str, str]:
++    lang = lang if lang in LANGS else "en"
++    out: dict[str, str] = {}
++    for d in (BOT_DIR, WEB_DIR):
++        out.update({k: v for k, v in json.loads((d / f"{lang}.json").read_text(encoding="utf-8")).items()
++                    if not k.startswith("_")})
++    return out
++
++
++def translator(lang: str):
++    s, fallback = strings(lang), strings("en")
++
++    def t(key: str, **kw) -> str:
++        text = s.get(key) or fallback.get(key) or key
++        return text.format(**kw) if kw else text
++
++    return t
+diff --git a/eri/web/i18n/en.json b/eri/web/i18n/en.json
+new file mode 100644
+index 0000000..e7631f9
+--- /dev/null
++++ b/eri/web/i18n/en.json
+@@ -0,0 +1,125 @@
++{
++ "_review": "final",
++ "skip": "Skip to content",
++ "nav_check": "Check",
++ "nav_reports": "Reports",
++ "nav_account": "Account",
++ "brand_line": "Evidence for fact-checkers",
++ "login_title": "Sign in to Ẹ̀rí",
++ "login_lead": "For verified fact-checkers. Use the reviewer key your team admin gave you.",
++ "login_key": "Reviewer key",
++ "login_show": "Show",
++ "login_hide": "Hide",
++ "login_button": "Sign in",
++ "login_error": "That key isn't recognised. Check it and try again.",
++ "login_expired": "Your session ended. Sign in again.",
++ "check_title": "What are you checking?",
++ "check_photo": "A photo",
++ "check_text": "A caption or claim",
++ "drop_title": "Drop a photo here, or paste it",
++ "drop_choose": "Choose photo",
++ "drop_camera": "Take photo",
++ "drop_rules": "JPEG, PNG or WebP, up to 15 MB. Deleted after 24 hours.",
++ "preview_alt": "The photo you're about to check",
++ "search_archive": "Search the archive",
++ "choose_another": "Choose another",
++ "text_label": "Paste the caption, forwarded message or claim",
++ "text_placeholder": "Voting has been moved to next week in Kano LGA-2, share to warn others.",
++ "text_rules": "English, Pidgin or a mix, up to 2,000 characters. Deleted after 24 hours.",
++ "search_claims": "Search known claims",
++ "searching_title": "Searching…",
++ "recent_title": "Your recent checks",
++ "recent_empty": "Nothing checked yet. Your checks will appear here.",
++ "err_no_file": "Choose a photo first.",
++ "err_not_image": "That file isn't a photo Ẹ̀rí can read. Try a JPEG, PNG or WebP.",
++ "err_too_big": "That photo is over 15 MB. Send a smaller copy.",
++ "err_no_text": "Paste some text first.",
++ "err_failed": "The search didn't finish. Try again in a minute.",
++ "err_csrf": "This page was open too long. Reload it and try again.",
++ "kind_image": "Photo check",
++ "kind_claim": "Text check",
++ "label_strong": "Strong match",
++ "label_possible": "Possible match",
++ "label_not_found": "Not found",
++ "sent_by": "Sent by {who}",
++ "searched_in": "Searched in {s} s",
++ "report_ref": "Report {id}",
++ "candidate_of": "Candidate {n} of {total}",
++ "your_copy": "Your copy",
++ "archive_image": "Archive image",
++ "both": "Both",
++ "view_label": "Show",
++ "points_toggle": "Matched points",
++ "points_note": "{n} matched points; {shown} drawn. Number 2 on your copy sits on the same spot as number 2 on the archive image.",
++ "points_none": "No matched points to draw for this candidate.",
++ "upload_gone": "Your copy was deleted after 24 hours.",
++ "upload_not_yours": "Only {who} can see the copy they sent.",
++ "no_thumb": "No preview stored for this archive item.",
++ "copy_alt": "Submitted copy",
++ "thumb_alt": "Archive image from {outlet}, {date}",
++ "sig_points": "Matched points",
++ "sig_points_help": "Distinctive spots that line up in both images",
++ "sig_spread": "Spread",
++ "sig_spread_help": "How much of the archive image those spots cover",
++ "sig_hash": "Hash distance",
++ "sig_hash_help": "Difference between the two fingerprints. Lower is closer",
++ "sig_mirrored": "Mirrored",
++ "sig_mirrored_help": "Whether your copy was flipped left to right",
++ "sig_meaning": "Meaning similarity",
++ "sig_meaning_help": "How close the two texts are in meaning, from 0 to 1",
++ "sig_wording": "Wording similarity",
++ "sig_wording_help": "How many letter patterns the two texts share, from 0 to 1",
++ "yes": "Yes",
++ "no": "No",
++ "na": "Not measured",
++ "published_by": "Published by {outlet} on {date}",
++ "open_source": "Open the fact-check",
++ "known_claim": "Known claim {family}",
++ "decide_title": "Your decision",
++ "decide_help": "Confirm the candidate that shows the same picture, or say none of them do.",
++ "decide_help_claim": "Confirm the known claim this text repeats, or say none of them do.",
++ "confirm_n": "Confirm candidate {n}",
++ "reject_all": "None of these match",
++ "decided_confirm": "Confirmed by {who}: candidate {n}.",
++ "decided_reject": "Rejected by {who}: none of the candidates match.",
++ "decided_added": "Your copy was added to the archive as item {id}.",
++ "decide_only": "Only {who}, who sent this item, can decide on it.",
++ "decide_logged": "Decisions are logged with your name. Ask an admin to reverse one.",
++ "msg_recorded": "Decision recorded.",
++ "others_title": "Other candidates",
++ "closest_title": "Closest items checked",
++ "view_candidate": "View",
++ "reports_title": "Reports",
++ "reports_lead": "Every check sent by your team, newest first.",
++ "filter_all": "All",
++ "filter_open": "Needs a decision",
++ "filter_confirmed": "Confirmed",
++ "filter_rejected": "Rejected",
++ "status_open": "Needs a decision",
++ "status_confirmed": "Confirmed by {who}",
++ "status_rejected": "Rejected by {who}",
++ "col_when": "When",
++ "col_item": "Item",
++ "col_result": "Result",
++ "col_status": "Status",
++ "col_sender": "Sent by",
++ "text_item": "Text",
++ "photo_item": "Photo",
++ "load_more": "Load more",
++ "reports_empty": "No reports yet. Check a photo or a claim to start.",
++ "reports_empty_filter": "No reports here yet.",
++ "account_title": "Account",
++ "signed_in_as": "Signed in as {who}",
++ "language": "Language",
++ "lang_en": "English",
++ "lang_pcm": "Pidgin",
++ "save": "Save",
++ "language_saved": "Language saved.",
++ "sign_out": "Sign out",
++ "report_missing": "That report doesn't exist. Check the link, or open Reports.",
++ "open_reports": "Open Reports",
++ "check_another": "Check another",
++ "footer": "Ẹ̀rí is a prototype for the #AI4Elections Hackathon 2026. It is not approved for operational electoral deployment.",
++ "headline_strong_claim": "Closely resembles known claim {family}.",
++ "headline_possible_claim": "Possibly resembles known claim {family}."
++}
+\ No newline at end of file
+diff --git a/eri/web/i18n/pcm.json b/eri/web/i18n/pcm.json
+new file mode 100644
+index 0000000..d56ada2
+--- /dev/null
++++ b/eri/web/i18n/pcm.json
+@@ -0,0 +1,125 @@
++{
++ "_review": "draft, needs native-speaker review",
++ "skip": "Jump go the main part",
++ "nav_check": "Check",
++ "nav_reports": "Reports",
++ "nav_account": "Account",
++ "brand_line": "Evidence for fact-checkers",
++ "login_title": "Sign in to Ẹ̀rí",
++ "login_lead": "Na for fact-checkers wey dem don verify. Use the reviewer key wey your team admin give you.",
++ "login_key": "Reviewer key",
++ "login_show": "Show am",
++ "login_hide": "Hide am",
++ "login_button": "Sign in",
++ "login_error": "We no know that key. Check am well and try again.",
++ "login_expired": "Your session don end. Sign in again.",
++ "check_title": "Wetin you wan check?",
++ "check_photo": "Photo",
++ "check_text": "Caption or claim",
++ "drop_title": "Drop photo for here, or paste am",
++ "drop_choose": "Choose photo",
++ "drop_camera": "Snap photo",
++ "drop_rules": "JPEG, PNG or WebP, no pass 15 MB. We go delete am after 24 hours.",
++ "preview_alt": "The photo wey you wan check",
++ "search_archive": "Search the archive",
++ "choose_another": "Choose another one",
++ "text_label": "Paste the caption, the message wey dem forward, or the claim",
++ "text_placeholder": "Dem don move voting go next week for Kano LGA-2, share am make people know.",
++ "text_rules": "English, Pidgin or the two mix, no pass 2,000 characters. We go delete am after 24 hours.",
++ "search_claims": "Search known claims",
++ "searching_title": "I dey search…",
++ "recent_title": "Your recent checks",
++ "recent_empty": "You never check anything. Your checks go show for here.",
++ "err_no_file": "Choose photo first.",
++ "err_not_image": "Ẹ̀rí no fit read that file as photo. Try JPEG, PNG or WebP.",
++ "err_too_big": "That photo pass 15 MB. Send smaller copy.",
++ "err_no_text": "Paste the text first.",
++ "err_failed": "The search no finish. Try again after one minute.",
++ "err_csrf": "This page don stay open too long. Reload am and try again.",
++ "kind_image": "Photo check",
++ "kind_claim": "Text check",
++ "label_strong": "Strong match",
++ "label_possible": "Possible match",
++ "label_not_found": "Not found",
++ "sent_by": "{who} send am",
++ "searched_in": "Search take {s} s",
++ "report_ref": "Report {id}",
++ "candidate_of": "Candidate {n} out of {total}",
++ "your_copy": "Your copy",
++ "archive_image": "Archive image",
++ "both": "The two",
++ "view_label": "Show",
++ "points_toggle": "Matched points",
++ "points_note": "{n} matched points; I draw {shown}. Number 2 for your copy dey the same spot as number 2 for the archive image.",
++ "points_none": "No matched points to draw for this candidate.",
++ "upload_gone": "We don delete your copy after 24 hours.",
++ "upload_not_yours": "Na only {who} fit see the copy wey dem send.",
++ "no_thumb": "No preview for this archive item.",
++ "copy_alt": "The copy wey dem send",
++ "thumb_alt": "Archive image from {outlet}, {date}",
++ "sig_points": "Matched points",
++ "sig_points_help": "Special spots wey line up for the two images",
++ "sig_spread": "Spread",
++ "sig_spread_help": "How much of the archive image those spots cover",
++ "sig_hash": "Hash distance",
++ "sig_hash_help": "How the two fingerprints take different. If e small, dem near each other",
++ "sig_mirrored": "Mirrored",
++ "sig_mirrored_help": "Whether dem flip your copy from left to right",
++ "sig_meaning": "Meaning similarity",
++ "sig_meaning_help": "How the meaning of the two texts near each other, from 0 to 1",
++ "sig_wording": "Wording similarity",
++ "sig_wording_help": "How many letter patterns the two texts share, from 0 to 1",
++ "yes": "Yes",
++ "no": "No",
++ "na": "We no measure am",
++ "published_by": "{outlet} publish am on {date}",
++ "open_source": "Open the fact-check",
++ "known_claim": "Known claim {family}",
++ "decide_title": "Your decision",
++ "decide_help": "Confirm the candidate wey show the same picture, or talk say none of them match.",
++ "decide_help_claim": "Confirm the known claim wey this text repeat, or talk say none of them match.",
++ "confirm_n": "Confirm candidate {n}",
++ "reject_all": "None of them match",
++ "decided_confirm": "{who} don confirm am: candidate {n}.",
++ "decided_reject": "{who} don reject am: none of the candidates match.",
++ "decided_added": "We don add your copy to the archive as item {id}.",
++ "decide_only": "Na only {who}, wey send this item, fit decide am.",
++ "decide_logged": "We dey log every decision with your name. Ask admin if you wan reverse one.",
++ "msg_recorded": "We don record the decision.",
++ "others_title": "Other candidates",
++ "closest_title": "The items wey near am pass",
++ "view_candidate": "See am",
++ "reports_title": "Reports",
++ "reports_lead": "Every check wey your team send, the new ones first.",
++ "filter_all": "All",
++ "filter_open": "E need decision",
++ "filter_confirmed": "Confirmed",
++ "filter_rejected": "Rejected",
++ "status_open": "E need decision",
++ "status_confirmed": "{who} don confirm am",
++ "status_rejected": "{who} don reject am",
++ "col_when": "When",
++ "col_item": "Item",
++ "col_result": "Result",
++ "col_status": "Status",
++ "col_sender": "Who send am",
++ "text_item": "Text",
++ "photo_item": "Photo",
++ "load_more": "Load more",
++ "reports_empty": "No report yet. Check photo or claim make e start.",
++ "reports_empty_filter": "No report for here yet.",
++ "account_title": "Account",
++ "signed_in_as": "You sign in as {who}",
++ "language": "Language",
++ "lang_en": "English",
++ "lang_pcm": "Pidgin",
++ "save": "Save",
++ "language_saved": "We don save the language.",
++ "sign_out": "Sign out",
++ "report_missing": "That report no dey. Check the link, or open Reports.",
++ "open_reports": "Open Reports",
++ "check_another": "Check another one",
++ "footer": "Ẹ̀rí na prototype for the #AI4Elections Hackathon 2026. Dem never approve am for real election work.",
++ "headline_strong_claim": "E resemble known claim {family} well well.",
++ "headline_possible_claim": "E fit resemble known claim {family}."
++}
+\ No newline at end of file
+diff --git a/eri/web/routes.py b/eri/web/routes.py
+new file mode 100644
+index 0000000..9893e08
+--- /dev/null
++++ b/eri/web/routes.py
+@@ -0,0 +1,316 @@
++"""Routes for the web review screen, under /app. Installed into the API app by eri.api.main.
++
++Every page works without JavaScript. The API key is only typed on the sign-in page; after that a signed,
++HttpOnly, SameSite=Strict cookie names the reviewer (eri.web.session). Every POST carries a CSRF token.
++The pages reuse the API's own functions (submit_image, submit_claim, record_decision, set_language), so the
++rules for decisions, the learn step and the audit log are exactly the API's.
++"""
++from __future__ import annotations
++
++import logging
++import os
++import secrets
++from pathlib import Path
++from urllib.parse import quote
++
++from fastapi import APIRouter, FastAPI, File, Form, HTTPException, Request, UploadFile
++from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse, Response
++from fastapi.staticfiles import StaticFiles
++from jinja2 import Environment, FileSystemLoader, select_autoescape
++
++from eri.api import main as api
++
++from . import views
++from .i18n import LANGS, strings, translator
++from .session import COOKIE, MAX_AGE, Session, Signer, csrf_ok
++
++log = logging.getLogger("eri.web")
++HERE = Path(__file__).resolve().parent
++STATIC = HERE / "static"
++PAGE = 20
++
++CSP = ("default-src 'self'; img-src 'self' data: blob:; script-src 'self'; style-src 'self'; font-src 'self'; "
++       "connect-src 'self'; form-action 'self'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'")
++
++env = Environment(loader=FileSystemLoader(HERE / "templates"), autoescape=select_autoescape(["html"]),
++                  trim_blocks=True, lstrip_blocks=True)
++router = APIRouter(prefix="/app", include_in_schema=False)
++
++
++# ---------- setup ----------
++
++def install(app: FastAPI) -> None:
++    secret = os.getenv("ERI_SESSION_SECRET", "").strip()
++    if not secret:
++        secret = secrets.token_urlsafe(32)
++        log.warning("ERI_SESSION_SECRET is not set: using a random secret, so sign-ins end when the server restarts")
++    app.state.web_signer = Signer(secret)
++    app.state.web_fonts = any((STATIC / "fonts").glob("*.woff2"))
++    app.mount("/app/static", StaticFiles(directory=STATIC), name="app-static")
++    app.include_router(router)
++
++    @app.middleware("http")
++    async def security_headers(request: Request, call_next):
++        response = await call_next(request)
++        if request.url.path.startswith("/app"):
++            response.headers["Content-Security-Policy"] = CSP
++            response.headers["Referrer-Policy"] = "no-referrer"
++            response.headers["X-Content-Type-Options"] = "nosniff"
++            response.headers["X-Frame-Options"] = "DENY"
++            if not request.url.path.startswith("/app/static"):
++                response.headers["Cache-Control"] = "no-store"
++        return response
++
++
++# ---------- helpers ----------
++
++def _session(request: Request) -> Session | None:
++    s = request.app.state.web_signer.read(request.cookies.get(COOKIE))
++    if s is None or s.reviewer not in set(api._KEYS.values()):   # a removed key ends the session
++        return None
++    return s
++
++
++def _lang(who: str) -> str:
++    lang = api._settings(who)["language"]
++    return lang if lang in LANGS else "en"
++
++
++def _page(request: Request, name: str, session: Session | None, status: int = 200, **ctx) -> HTMLResponse:
++    lang = _lang(session.reviewer) if session else request.query_params.get("lang", "en")
++    lang = lang if lang in LANGS else "en"
++    for k in ("error", "message"):               # only known message keys from the address bar
++        if ctx.get(k) and ctx[k] not in strings(lang):
++            ctx[k] = ""
++    html = env.get_template(name).render(
++        t=translator(lang), lang=lang, me=session.reviewer if session else None,
++        csrf=session.csrf if session else "", fonts=request.app.state.web_fonts,
++        path=request.url.path, **ctx)
++    return HTMLResponse(html, status_code=status)
++
++
++def _to_login(request: Request) -> RedirectResponse:
++    nxt = request.url.path + (f"?{request.url.query}" if request.url.query else "")
++    return RedirectResponse(f"/app/login?next={quote(nxt)}", status_code=303)
++
++
++def _safe_next(nxt: str | None) -> str:
++    return nxt if nxt and nxt.startswith("/app") and not nxt.startswith("//") and "\\" not in nxt else "/app/check"
++
++
++def _redirect(url: str) -> RedirectResponse:
++    return RedirectResponse(url, status_code=303)
++
++
++def _own_recent(who: str, n: int = 3) -> list[dict]:
++    t = translator(_lang(who))
++    rows = [r for r in api._reports_for_web(200, 0) if r[1] == who][:n]
++    return [views.list_row(rid, sub, at, rep, t) for rid, sub, at, rep in rows]
++
++
++# ---------- sign in ----------
++
++@router.get("", response_class=HTMLResponse)
++@router.get("/", response_class=HTMLResponse)
++def home(request: Request):
++    return _redirect("/app/check" if _session(request) else "/app/login")
++
++
++@router.get("/login", response_class=HTMLResponse)
++def login_page(request: Request, next: str = "", e: str = ""):
++    if _session(request):
++        return _redirect(_safe_next(next))
++    return _page(request, "login.html", None, next=_safe_next(next), error=e)
++
++
++@router.post("/login")
++def login(request: Request, key: str = Form(""), next: str = Form("")):
++    who = api._KEYS.get(key.strip())
++    if not who:
++        return _page(request, "login.html", None, status=401, next=_safe_next(next), error="login_error")
++    cookie, _ = request.app.state.web_signer.issue(who)
++    resp = _redirect(_safe_next(next))
++    resp.set_cookie(COOKIE, cookie, max_age=MAX_AGE, httponly=True, samesite="strict",
++                    secure=request.url.scheme == "https", path="/app")
++    return resp
++
++
++@router.post("/logout")
++def logout(request: Request, csrf: str = Form("")):
++    s = _session(request)
++    if s and not csrf_ok(s, csrf):
++        raise HTTPException(403, "Bad CSRF token")
++    resp = _redirect("/app/login")
++    resp.delete_cookie(COOKIE, path="/app")
++    return resp
++
++
++# ---------- check ----------
++
++@router.get("/check", response_class=HTMLResponse)
++def check_page(request: Request, mode: str = "photo", e: str = ""):
++    s = _session(request)
++    if not s:
++        return _to_login(request)
++    return _page(request, "check.html", s, mode="text" if mode == "text" else "photo", error=e,
++                 recent=_own_recent(s.reviewer))
++
++
++@router.post("/check/photo")
++async def check_photo(request: Request, file: UploadFile | None = File(None), csrf: str = Form("")):
++    s = _session(request)
++    if not s:
++        return _to_login(request)
++    if not csrf_ok(s, csrf):
++        return _redirect("/app/check?e=err_csrf")
++    raw = await file.read() if file is not None else b""
++    if not raw:
++        return _redirect("/app/check?e=err_no_file")
++    try:
++        report = api.submit_image(raw, s.reviewer)
++    except HTTPException as ex:
++        code = {413: "err_too_big", 415: "err_not_image"}.get(ex.status_code, "err_failed")
++        return _redirect(f"/app/check?e={code}")
++    except Exception:
++        log.exception("image check failed")
++        return _redirect("/app/check?e=err_failed")
++    return _redirect(f"/app/reports/{report['id']}")
++
++
++@router.post("/check/text")
++def check_text(request: Request, text: str = Form(""), csrf: str = Form("")):
++    s = _session(request)
++    if not s:
++        return _to_login(request)
++    if not csrf_ok(s, csrf):
++        return _redirect("/app/check?mode=text&e=err_csrf")
++    if not text.strip():
++        return _redirect("/app/check?mode=text&e=err_no_text")
++    try:
++        report = api.submit_claim(text, s.reviewer)
++    except Exception:
++        log.exception("claim check failed")
++        return _redirect("/app/check?mode=text&e=err_failed")
++    return _redirect(f"/app/reports/{report['id']}")
++
++
++# ---------- reports ----------
++
++@router.get("/reports", response_class=HTMLResponse)
++def reports_page(request: Request, filter: str = "all", page: int = 1):
++    s = _session(request)
++    if not s:
++        return _to_login(request)
++    flt = filter if filter in views.FILTERS else "all"
++    page = max(1, page)
++    t = translator(_lang(s.reviewer))
++    rows = [views.list_row(rid, sub, at, rep, t) for rid, sub, at, rep in api._reports_for_web(500, 0)]
++    rows = [r for r in rows if views.keep(r, flt)]
++    shown = rows[: page * PAGE]
++    return _page(request, "reports.html", s, rows=shown, filter=flt, filters=list(views.FILTERS),
++                 more=len(rows) > len(shown), next_page=page + 1)
++
++
++@router.get("/reports/{rid}", response_class=HTMLResponse)
++def report_page(request: Request, rid: str, e: str = "", m: str = ""):
++    s = _session(request)
++    if not s:
++        return _to_login(request)
++    row = api._report_row(rid)
++    if row is None:
++        return _page(request, "missing.html", s, status=404)
++    submitter, created_at, report = row
++    view = views.report_view(rid.strip(), report, submitter, s.reviewer, translator(_lang(s.reviewer)))
++    upload_ok = view["kind"] == "image" and view["is_owner"] and api._upload_path(rid.strip()) is not None
++    return _page(request, "report.html", s, r=view, created=views.nice_time(created_at),
++                 upload_ok=upload_ok, error=e, message=m)
++
++
++@router.post("/reports/{rid}/decide")
++def decide(request: Request, rid: str, decision: str = Form(...), item_id: str = Form(""),
++           family_id: str = Form(""), csrf: str = Form("")):
++    s = _session(request)
++    if not s:
++        return _to_login(request)
++    back = f"/app/reports/{quote(rid.strip())}"
++    if not csrf_ok(s, csrf):
++        return _redirect(f"{back}?e=err_csrf")
++    if decision not in ("confirm", "reject"):
++        return _redirect(f"{back}?e=err_failed")
++    try:
++        d = api.Decision(decision=decision, item_id=int(item_id) if item_id.strip() else None,
++                         family_id=family_id.strip() or None)
++        api.record_decision(rid, d, s.reviewer)
++    except HTTPException as ex:
++        codes = {403: "alert_not_yours", 409: "alert_already", 410: "alert_upload_gone"}
++        code = codes.get(ex.status_code, "err_failed")
++        return _redirect(f"{back}?e={code}")
++    except ValueError:
++        return _redirect(f"{back}?e=err_failed")
++    return _redirect(f"{back}?m=msg_recorded")
++
++
++# ---------- media ----------
++
++def _image_type(head: bytes) -> str | None:
++    if head.startswith(b"\xff\xd8\xff"):
++        return "image/jpeg"
++    if head.startswith(b"\x89PNG\r\n\x1a\n"):
++        return "image/png"
++    if head[:4] == b"RIFF" and head[8:12] == b"WEBP":
++        return "image/webp"
++    if head[:6] in (b"GIF87a", b"GIF89a"):
++        return "image/gif"
++    return None
++
++
++@router.get("/media/upload/{rid}")
++def media_upload(request: Request, rid: str):
++    """The submitted image, only for the reviewer who sent it, only until the 24-hour deletion."""
++    s = _session(request)
++    if not s:
++        return Response(status_code=401)
++    row = api._report_row(rid)
++    if row is None:
++        return Response(status_code=404)
++    if row[0] != s.reviewer:
++        return Response(status_code=403)
++    path = api._upload_path(rid.strip())
++    if path is None:
++        return Response(status_code=410)
++    with path.open("rb") as f:
++        kind = _image_type(f.read(16))
++    if kind is None:
++        return Response(status_code=415)
++    return FileResponse(path, media_type=kind, headers={"Cache-Control": "private, max-age=300"})
++
++
++@router.get("/media/thumb/{item_id}")
++def media_thumb(request: Request, item_id: int):
++    if not _session(request):
++        return Response(status_code=401)
++    p = api.archive.thumbnail_path(item_id)
++    if not p.is_file():
++        return Response(status_code=404)
++    return FileResponse(p, media_type="image/jpeg", headers={"Cache-Control": "private, max-age=3600"})
++
++
++# ---------- account ----------
++
++@router.get("/account", response_class=HTMLResponse)
++def account_page(request: Request, m: str = ""):
++    s = _session(request)
++    if not s:
++        return _to_login(request)
++    return _page(request, "account.html", s, message=m)
++
++
++@router.post("/account/language")
++def account_language(request: Request, language: str = Form("en"), csrf: str = Form("")):
++    s = _session(request)
++    if not s:
++        return _to_login(request)
++    if not csrf_ok(s, csrf) or language not in LANGS:
++        return _redirect("/app/account?m=err_csrf")
++    api.set_language(s.reviewer, language)
++    return _redirect("/app/account?m=language_saved")
+diff --git a/eri/web/session.py b/eri/web/session.py
+new file mode 100644
+index 0000000..a152580
+--- /dev/null
++++ b/eri/web/session.py
+@@ -0,0 +1,66 @@
++"""Signed session cookies and CSRF tokens, standard library only.
++
++The cookie holds the reviewer's name, an expiry time and a random CSRF secret, signed with HMAC-SHA256 using
++ERI_SESSION_SECRET. The API key itself is never stored in the cookie, a URL or the page.
++"""
++from __future__ import annotations
++
++import base64
++import hashlib
++import hmac
++import json
++import secrets
++import time
++from dataclasses import dataclass
++
++COOKIE = "eri_session"
++MAX_AGE = 12 * 3600          # brief: sessions expire after 12 hours
++
++
++def _b64(data: bytes) -> str:
++    return base64.urlsafe_b64encode(data).decode().rstrip("=")
++
++
++def _unb64(text: str) -> bytes:
++    return base64.urlsafe_b64decode(text + "=" * (-len(text) % 4))
++
++
++@dataclass(frozen=True)
++class Session:
++    reviewer: str
++    expires: int
++    csrf: str
++
++
++class Signer:
++    def __init__(self, secret: str):
++        if not secret:
++            raise ValueError("a session secret is required")
++        self._key = hashlib.sha256(("eri-session:" + secret).encode()).digest()
++
++    def _sig(self, body: str) -> str:
++        return _b64(hmac.new(self._key, body.encode(), hashlib.sha256).digest())
++
++    def issue(self, reviewer: str, now: float | None = None) -> tuple[str, Session]:
++        s = Session(reviewer=reviewer, expires=int((now or time.time()) + MAX_AGE), csrf=secrets.token_urlsafe(24))
++        body = _b64(json.dumps({"r": s.reviewer, "e": s.expires, "c": s.csrf}, separators=(",", ":")).encode())
++        return f"{body}.{self._sig(body)}", s
++
++    def read(self, cookie: str | None, now: float | None = None) -> Session | None:
++        if not cookie or cookie.count(".") != 1:
++            return None
++        body, sig = cookie.split(".")
++        if not hmac.compare_digest(sig, self._sig(body)):
++            return None
++        try:
++            d = json.loads(_unb64(body))
++            s = Session(reviewer=str(d["r"]), expires=int(d["e"]), csrf=str(d["c"]))
++        except (ValueError, KeyError, TypeError):
++            return None
++        if s.expires < (now or time.time()):
++            return None
++        return s
++
++
++def csrf_ok(session: Session | None, token: str | None) -> bool:
++    return bool(session and token) and hmac.compare_digest(session.csrf, token)
+diff --git a/eri/web/static/app.css b/eri/web/static/app.css
+new file mode 100644
+index 0000000..42981f2
+--- /dev/null
++++ b/eri/web/static/app.css
+@@ -0,0 +1,288 @@
++/* Ẹ̀rí review screen. Same family as the landing page: paper white, ink, one indigo for actions and
++   strong matches, highlighter yellow for evidence (matched points). The evidence stage is the one bold
++   element; everything else stays quiet. Mobile first; breakpoints at 640 and 1024 px. */
++:root {
++  color-scheme: light;
++  --paper: #fbfbfd;
++  --panel: #ffffff;
++  --ink: #1d1d1f;
++  --mute: #5f5f66;          /* 6.4:1 on paper */
++  --line: #e2e2e8;
++  --soft: #f3f3f6;
++  --acc: #4b4ff0;           /* actions, strong */
++  --acc-ink: #3a3ed6;
++  --acc-soft: #ecedff;
++  --mark: #ffd84d;          /* evidence */
++  --stage: #eef0ff;
++  --warn-ink: #8a5a00;
++  --err: #b3261e;
++  --font: "Be Vietnam Pro", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
++  --r-sm: 10px; --r-md: 16px; --r-lg: 24px;
++  --ease: cubic-bezier(.2, .8, .2, 1);
++}
++@media (prefers-color-scheme: dark) {
++  :root {
++    color-scheme: dark;
++    --paper: #121216; --panel: #1b1b21; --ink: #f2f2f5; --mute: #a6a6b0; --line: #2d2d36; --soft: #22222a;
++    --acc: #8c8fff; --acc-ink: #a9abff; --acc-soft: #262859; --stage: #1e2042; --warn-ink: #ffd36b; --err: #ff8a80;
++  }
++}
++
++*, *::before, *::after { box-sizing: border-box; min-width: 0; }
++html { -webkit-text-size-adjust: 100%; }
++body { margin: 0; background: var(--paper); color: var(--ink); font: 400 16px/1.55 var(--font);
++  -webkit-font-smoothing: antialiased; }
++img { display: block; max-width: 100%; }
++a { color: inherit; }
++h1, h2, h3 { margin: 0; font-weight: 700; letter-spacing: -0.03em; line-height: 1.08; text-wrap: balance; }
++p { margin: 0; }
++[hidden] { display: none !important; }
++:focus-visible { outline: 3px solid var(--acc); outline-offset: 3px; border-radius: 8px; }
++.vh { position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
++.skip { position: absolute; left: 12px; top: -60px; z-index: 50; background: var(--ink); color: var(--paper);
++  padding: 10px 16px; border-radius: var(--r-sm); text-decoration: none; }
++.skip:focus { top: 12px; }
++.muted { color: var(--mute); }
++.small { font-size: 14px; }
++
++/* ---------- frame ---------- */
++.top { position: sticky; top: 0; z-index: 20; background: color-mix(in srgb, var(--paper) 86%, transparent);
++  backdrop-filter: saturate(1.6) blur(14px); -webkit-backdrop-filter: saturate(1.6) blur(14px);
++  border-bottom: 1px solid var(--line); }
++.bar { max-width: 1120px; margin: 0 auto; padding: 0 20px; height: 60px; display: flex; align-items: center; gap: 24px; }
++.brand { display: flex; align-items: baseline; gap: 10px; text-decoration: none; }
++.brand-name { font-weight: 700; font-size: 24px; letter-spacing: -0.03em; }
++.brand-line { color: var(--mute); font-size: 14px; display: none; }
++.nav { display: none; margin-left: auto; gap: 4px; }
++.nav a { text-decoration: none; color: var(--mute); font-size: 15px; font-weight: 500; padding: 8px 14px; border-radius: 999px; }
++.nav a:hover { color: var(--ink); background: var(--soft); }
++.nav a[aria-current="page"] { color: var(--ink); background: var(--soft); }
++.nav .who { margin-left: 8px; box-shadow: inset 0 0 0 1px var(--line); }
++.main { max-width: 1120px; margin: 0 auto; padding: 28px 20px 120px; }
++.foot { max-width: 1120px; margin: 0 auto; padding: 0 20px 110px; color: var(--mute); font-size: 13px; }
++.tabs { position: fixed; inset: auto 0 0 0; z-index: 30; display: grid; grid-template-columns: repeat(3, 1fr);
++  background: var(--panel); border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom); }
++.tabs a { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 0 10px; min-height: 56px;
++  text-decoration: none; font-size: 12px; font-weight: 500; color: var(--mute); }
++.tabs svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
++.tabs a[aria-current="page"] { color: var(--acc); }
++
++/* ---------- controls ---------- */
++.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; padding: 0 22px;
++  border: 0; border-radius: 999px; font: 600 16px/1 var(--font); text-decoration: none; cursor: pointer;
++  transition: background-color .15s, transform .15s var(--ease); white-space: nowrap; }
++.btn:active { transform: scale(.97); }
++.btn.primary { background: var(--acc); color: #fff; }
++.btn.primary:hover { background: var(--acc-ink); }
++.btn.quiet { background: var(--panel); color: var(--ink); box-shadow: inset 0 0 0 1px var(--line); }
++.btn.quiet:hover { box-shadow: inset 0 0 0 1px var(--mute); }
++.btn.wide { width: 100%; }
++.btn[disabled] { opacity: .6; cursor: progress; }
++.link { color: var(--acc); font-weight: 600; text-decoration-thickness: 1.5px; text-underline-offset: 3px; }
++input[type="password"], input[type="text"], textarea { width: 100%; font: 400 17px/1.45 var(--font); color: var(--ink);
++  background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-sm); padding: 12px 14px; }
++input[type="password"] { min-height: 50px; }
++input:hover, textarea:hover { border-color: var(--mute); }
++input[aria-invalid="true"] { border-color: var(--err); }
++label { font-weight: 600; font-size: 15px; }
++.notice { margin: 18px 0; padding: 12px 16px; border-radius: var(--r-sm); background: var(--acc-soft); color: var(--ink); font-weight: 500; }
++.notice.error, .error { color: var(--err); }
++.notice.error { background: color-mix(in srgb, var(--err) 10%, var(--panel)); }
++.lead { color: var(--mute); font-size: 18px; max-width: 60ch; margin-top: 10px; }
++
++/* labels: colour never carries the meaning alone; each badge says its word */
++.badge { display: inline-flex; align-items: center; gap: 7px; font: 600 13px/1 var(--font); padding: 7px 11px;
++  border-radius: 999px; white-space: nowrap; }
++.badge::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
++.b-strong { background: var(--acc); color: #fff; }
++.b-possible { background: var(--mark); color: #1d1d1f; }
++.b-not_found { background: var(--panel); color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--line); }
++
++/* ---------- sign in ---------- */
++.login { max-width: 440px; margin: 7vh auto 0; }
++.login h1 { font-size: clamp(34px, 6vw, 46px); }
++.login-form { display: grid; gap: 10px; margin-top: 28px; }
++.key-row { display: flex; gap: 8px; }
++.key-row .btn { min-height: 50px; }
++.login-form .btn.primary { margin-top: 10px; }
++
++/* ---------- check ---------- */
++.check h1 { font-size: clamp(34px, 6vw, 56px); max-width: 16ch; }
++.modes { display: inline-flex; gap: 4px; margin: 22px 0 18px; padding: 4px; border-radius: 999px; background: var(--soft); }
++.modes a { text-decoration: none; padding: 10px 18px; min-height: 44px; display: flex; align-items: center;
++  border-radius: 999px; font-weight: 600; font-size: 15px; color: var(--mute); }
++.modes a[aria-current="page"] { background: var(--panel); color: var(--ink); box-shadow: 0 1px 3px rgba(0,0,0,.08); }
++.drop { position: relative; border-radius: var(--r-lg); background: var(--stage); padding: 36px 20px;
++  outline: 2px dashed color-mix(in srgb, var(--acc) 35%, transparent); outline-offset: -12px; transition: outline-color .15s; }
++.drop.over { outline-color: var(--acc); }
++.drop-empty, .drop-preview { display: flex; flex-direction: column; align-items: center; gap: 16px; text-align: center; }
++.drop-icon { width: 56px; height: 56px; fill: none; stroke: var(--acc); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
++.drop-title { font-size: 20px; font-weight: 600; letter-spacing: -0.015em; }
++.drop-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
++.drop-rules { color: var(--mute); font-size: 14px; }
++.drop-preview img { max-height: 360px; width: auto; border-radius: var(--r-md); box-shadow: 0 18px 40px -24px rgba(20,20,60,.5); }
++.camera { display: none; }
++.text-form { display: grid; gap: 10px; max-width: 720px; }
++.text-form .btn { justify-self: start; margin-top: 6px; }
++.hint { color: var(--mute); font-size: 14px; }
++.searching { margin-top: 24px; display: grid; gap: 14px; }
++.searching-title { font-weight: 600; font-size: 18px; }
++.skel { height: 260px; border-radius: var(--r-lg); background: linear-gradient(90deg, var(--soft) 0%, var(--stage) 50%, var(--soft) 100%);
++  background-size: 200% 100%; animation: shimmer 1.4s linear infinite; }
++.skel-head { height: 90px; }
++.skel-row { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
++@keyframes shimmer { to { background-position: -200% 0; } }
++.recent { margin-top: 48px; max-width: 720px; }
++.recent h2, .others h2, .decide h2 { font-size: 20px; letter-spacing: -0.02em; margin-bottom: 12px; }
++.rows { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); }
++.row { display: grid; grid-template-columns: auto 1fr; gap: 6px 12px; align-items: center; padding: 14px 4px;
++  border-bottom: 1px solid var(--line); text-decoration: none; }
++.row:hover .row-main { text-decoration: underline; }
++.row-main { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
++.row-meta { grid-column: 2; color: var(--mute); font-size: 14px; }
++
++/* ---------- report ---------- */
++.r-head { padding: 8px 0 26px; border-bottom: 1px solid var(--line); }
++.r-kind { display: flex; align-items: center; gap: 12px; color: var(--mute); font-size: 14px; font-weight: 500; }
++.r-head h1 { font-size: clamp(28px, 4.6vw, 50px); margin-top: 16px; max-width: 24ch; }
++.label-not_found h1 { max-width: 30ch; }
++.facts { list-style: none; margin: 18px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px 22px; color: var(--mute); font-size: 15px; }
++.note { margin-top: 16px; font-weight: 600; }
++.evidence { margin-top: 28px; }
++.ev-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
++.ev-head h2 { font-size: 20px; letter-spacing: -0.02em; }
++.ev-controls { display: flex; flex-wrap: wrap; gap: 8px; }
++.seg { display: inline-flex; padding: 4px; gap: 2px; border-radius: 999px; background: var(--soft); }
++.seg button, .toggle { font: 600 14px/1 var(--font); color: var(--mute); background: none; border: 0; border-radius: 999px;
++  min-height: 40px; padding: 0 14px; cursor: pointer; }
++.seg button[aria-pressed="true"] { background: var(--panel); color: var(--ink); box-shadow: 0 1px 3px rgba(0,0,0,.08); }
++.toggle { box-shadow: inset 0 0 0 1px var(--line); display: inline-flex; align-items: center; gap: 8px; }
++.toggle::before { content: ""; width: 12px; height: 12px; border-radius: 50%; box-shadow: inset 0 0 0 2px var(--mute); }
++.toggle[aria-pressed="true"] { color: var(--ink); }
++.toggle[aria-pressed="true"]::before { background: var(--mark); box-shadow: inset 0 0 0 2px var(--ink); }
++
++/* the evidence stage: the one bold element */
++.stage { display: grid; grid-template-columns: 1fr; gap: 14px; padding: 14px; border-radius: var(--r-lg); background: var(--stage); }
++.stage[data-view="copy"] .pane-archive, .stage[data-view="archive"] .pane-copy { display: none; }
++.pane { margin: 0; display: flex; flex-direction: column; align-items: center; gap: 10px; }
++/* the image fills its panel; a tall one (phone screenshot) is capped by height instead. The wrapper always
++   hugs the image, so point positions in % land on the picture itself. */
++.shot { position: relative; display: block; width: 100%; line-height: 0; }
++.shot img { width: 100%; height: auto; border-radius: var(--r-sm); background: var(--soft); }
++.shot.tall { display: inline-block; width: auto; max-width: 100%; }
++.shot.tall img { width: auto; max-width: 100%; max-height: 520px; }
++.pane figcaption { font-size: 14px; font-weight: 600; color: var(--mute); }
++.shot-missing { width: 100%; min-height: 200px; display: grid; place-items: center; padding: 24px; text-align: center;
++  border-radius: var(--r-sm); background: var(--panel); color: var(--mute); font-size: 15px; }
++.pt { position: absolute; transform: translate(-50%, -50%); width: 22px; height: 22px; border-radius: 50%;
++  display: grid; place-items: center; background: var(--mark); color: #1d1d1f; box-shadow: 0 0 0 2px #1d1d1f;
++  font: 700 11px/1 var(--font); font-variant-numeric: tabular-nums; pointer-events: none; opacity: 0;
++  transition: opacity .25s var(--ease); }
++.stage.pts-on .pt.placed { opacity: 1; }
++.pts-note { margin-top: 10px; color: var(--mute); font-size: 14px; max-width: 70ch; }
++.signals { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0; margin: 24px 0 0; border-top: 1px solid var(--line); }
++.signals > div { padding: 16px 16px 16px 0; border-bottom: 1px solid var(--line); }
++.signals dt { font-size: 14px; font-weight: 600; color: var(--mute); }
++.signals dd { margin: 4px 0 2px; font-size: 32px; font-weight: 700; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
++.signals p { font-size: 13px; color: var(--mute); line-height: 1.4; }
++.source { margin-top: 20px; display: grid; gap: 6px; }
++.source-line { font-weight: 600; }
++.source-title { color: var(--mute); max-width: 70ch; }
++.claim-quote { margin: 0; padding: 22px 24px; border-radius: var(--r-lg); background: var(--stage); }
++.claim-quote p { font-size: clamp(20px, 2.4vw, 26px); font-weight: 600; letter-spacing: -0.02em; line-height: 1.3; max-width: 46ch; }
++.claim-quote footer { margin-top: 10px; color: var(--mute); font-size: 14px; font-weight: 500; }
++.decide { margin-top: 34px; padding-top: 24px; border-top: 1px solid var(--line); display: grid; gap: 10px; }
++.decide-actions { display: flex; flex-wrap: wrap; gap: 10px; }
++.decide-actions form { display: contents; }
++.decided { font-size: 18px; font-weight: 600; padding: 14px 18px; border-radius: var(--r-md); background: var(--acc-soft); }
++.decided-rejected { background: var(--soft); }
++.others { margin-top: 38px; }
++.cands { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); }
++.cand { display: grid; grid-template-columns: 22px auto 1fr; gap: 6px 12px; align-items: center; padding: 14px 0; border-bottom: 1px solid var(--line); }
++.cand-n { color: var(--mute); font-weight: 600; font-variant-numeric: tabular-nums; }
++.cand-main { grid-column: 1 / -1; font-weight: 500; }
++.cand-title { display: block; color: var(--mute); font-weight: 400; font-size: 14px; margin-top: 2px; }
++.cand-sigs { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 4px 16px; color: var(--mute); font-size: 14px;
++  font-variant-numeric: tabular-nums; }
++.cand-link { grid-column: 1 / -1; font-size: 14px; font-weight: 500; color: var(--mute); }
++.r-foot { margin-top: 40px; display: grid; gap: 8px; justify-items: start; }
++
++/* ---------- reports ---------- */
++.reports h1, .account h1 { font-size: clamp(34px, 5vw, 48px); }
++.chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 22px 0 18px; }
++.chips a { text-decoration: none; min-height: 40px; display: inline-flex; align-items: center; padding: 0 16px;
++  border-radius: 999px; font-size: 15px; font-weight: 500; box-shadow: inset 0 0 0 1px var(--line); background: var(--panel); }
++.chips a[aria-current="page"] { background: var(--ink); color: var(--paper); box-shadow: none; }
++.table { width: 100%; border-collapse: collapse; }
++.table thead { display: none; }
++.table tr { display: grid; grid-template-columns: 1fr auto; gap: 6px 12px; padding: 16px 0; border-bottom: 1px solid var(--line); }
++.table td { display: block; padding: 0; }
++.t-when { grid-column: 1; font-weight: 600; }
++.t-when a { text-decoration: none; }
++.t-when a:hover { text-decoration: underline; }
++.t-result { grid-column: 2; grid-row: 1; display: flex; gap: 8px; align-items: center; justify-content: flex-end; }
++.t-kind { color: var(--mute); font-size: 13px; }
++.t-item { grid-column: 1 / -1; }
++.t-status, .t-sender { color: var(--mute); font-size: 14px; }
++.status-unconfirmed { color: var(--warn-ink); font-weight: 600; }
++.more { margin-top: 20px; }
++.empty, .empty-page { margin-top: 30px; display: grid; gap: 16px; justify-items: start; color: var(--mute); }
++.empty-page h1 { color: var(--ink); font-size: clamp(26px, 4vw, 36px); max-width: 24ch; }
++
++/* ---------- account ---------- */
++.lang-form { margin-top: 26px; display: grid; gap: 14px; justify-items: start; }
++fieldset { border: 0; padding: 0; margin: 0; display: grid; gap: 8px; }
++legend { font-weight: 600; margin-bottom: 6px; }
++.choice { display: flex; align-items: center; gap: 10px; font-weight: 500; min-height: 44px; }
++.choice input { width: 20px; height: 20px; accent-color: var(--acc); }
++.signout { margin-top: 36px; }
++
++/* ---------- phones: sticky decision bar ---------- */
++@media (max-width: 639px) {
++  .has-action .decide-actions { position: fixed; z-index: 25; left: 0; right: 0; bottom: calc(56px + env(safe-area-inset-bottom));
++    padding: 12px 16px; background: var(--panel); border-top: 1px solid var(--line); box-shadow: 0 -10px 24px -18px rgba(0,0,0,.35);
++    display: grid; grid-template-columns: 1fr 1fr; }
++  .has-action .decide-actions .btn { width: 100%; padding: 0 12px; white-space: normal; text-align: center; line-height: 1.2; }
++  .has-action .main { padding-bottom: 200px; }
++  .camera { display: inline-flex; }
++}
++
++/* ---------- tablets and up ---------- */
++@media (min-width: 640px) {
++  .main { padding: 40px 28px 80px; }
++  .bar { padding: 0 28px; }
++  .foot { padding: 0 28px 40px; }
++  .tabs { display: none; }
++  .nav { display: flex; }
++  .brand-line { display: inline; }
++  .row { grid-template-columns: auto 1fr auto; }
++  .row-meta { grid-column: auto; }
++  .stage[data-view] .pane { display: flex; }
++  .seg { display: none; }
++  .stage { grid-template-columns: 1fr 1fr; padding: 20px; gap: 20px; }
++  .signals { grid-template-columns: repeat(4, minmax(0, 1fr)); }
++  .signals.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
++  .cand { grid-template-columns: 22px auto minmax(0, 1fr) auto; }
++  .cand-main { grid-column: auto; }
++  .cand-sigs { grid-column: auto; justify-content: flex-end; }
++  .cand-link { grid-column: 3 / -1; }
++  .table thead { display: table-header-group; }
++  .table tr { display: table-row; }
++  .table th { text-align: left; font-size: 13px; font-weight: 600; color: var(--mute); padding: 0 16px 10px 0; border-bottom: 1px solid var(--line); }
++  .table td { display: table-cell; padding: 16px 16px 16px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
++  .t-result { flex-direction: column; align-items: flex-start; }
++}
++@media (min-width: 1024px) {
++  .drop { padding: 64px 32px; }
++  .check { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); column-gap: 56px; align-items: start; }
++  .check > h1, .check > .modes, .check > .notice { grid-column: 1; }
++  .check > .modes { justify-self: start; }
++  .recent .row { grid-template-columns: auto 1fr; }
++  .recent .row-meta { grid-column: 2; }
++  .check > form { grid-column: 1; }
++  .check > .recent { grid-column: 2; grid-row: 1 / span 4; margin-top: 8px; }
++}
++
++@media (prefers-reduced-motion: reduce) {
++  *, *::before, *::after { transition: none !important; animation: none !important; }
++}
+diff --git a/eri/web/static/app.js b/eri/web/static/app.js
+new file mode 100644
+index 0000000..d86452f
+--- /dev/null
++++ b/eri/web/static/app.js
+@@ -0,0 +1,110 @@
++/* Ẹ̀rí review screen: small progressive enhancements. Every page works without this file.
++   No inline scripts or styles (the Content-Security-Policy forbids them); positions are set through the DOM. */
++(() => {
++  "use strict";
++  const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
++  const store = {
++    get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
++    set(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* private mode */ } }
++  };
++
++  /* show/hide the reviewer key */
++  $$("[data-reveal]").forEach(btn => {
++    const input = document.getElementById(btn.dataset.reveal);
++    if (!input) return;
++    btn.hidden = false;
++    btn.addEventListener("click", () => {
++      const show = input.type === "password";
++      input.type = show ? "text" : "password";
++      btn.textContent = show ? btn.dataset.hide : btn.dataset.show;
++    });
++  });
++
++  /* searching state: keep the form, show what is happening while the server works */
++  $$("form[data-searching]").forEach(form => {
++    form.addEventListener("submit", () => {
++      const box = form.querySelector(".searching");
++      if (box) box.hidden = false;
++      $$("button[type=submit]", form).forEach(b => { b.disabled = true; });
++    });
++  });
++
++  /* drop, paste, choose, camera, preview */
++  const drop = document.querySelector("[data-drop]");
++  if (drop) {
++    const form = drop.closest("form");
++    const file = drop.querySelector("[data-file]");
++    const camera = drop.querySelector("[data-camera]");
++    const empty = drop.querySelector(".drop-empty");
++    const preview = drop.querySelector(".drop-preview");
++    const img = drop.querySelector("[data-preview]");
++    let url = null;
++    const ok = f => f && /^image\/(jpeg|png|webp)$/.test(f.type);
++    const use = f => {
++      if (!ok(f)) return;
++      const dt = new DataTransfer();
++      dt.items.add(f);
++      file.files = dt.files;
++      if (url) URL.revokeObjectURL(url);
++      url = URL.createObjectURL(f);
++      img.src = url;
++      empty.hidden = true;
++      preview.hidden = false;
++      preview.querySelector("button[type=submit]").focus();
++    };
++    file.addEventListener("change", () => use(file.files[0]));
++    if (camera) camera.addEventListener("change", () => use(camera.files[0]));
++    ["dragenter", "dragover"].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.classList.add("over"); }));
++    ["dragleave", "drop"].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.classList.remove("over"); }));
++    drop.addEventListener("drop", e => use(e.dataTransfer.files[0]));
++    document.addEventListener("paste", e => {
++      const item = Array.from((e.clipboardData && e.clipboardData.items) || []).find(i => i.type.startsWith("image/"));
++      if (item) { e.preventDefault(); use(item.getAsFile()); }
++    });
++    form.addEventListener("submit", e => { if (!file.files.length) e.preventDefault(); });
++  }
++
++  /* evidence stage: place matched points, toggle them, switch views on phones */
++  const stage = document.querySelector("[data-stage]");
++  if (stage) {
++    const place = shot => {
++      const im = shot.querySelector("img");
++      if (im && im.naturalHeight > im.naturalWidth * 1.25) shot.classList.add("tall");
++      $$(".pt", shot).forEach(pt => {
++        pt.style.left = pt.dataset.x + "%";
++        pt.style.top = pt.dataset.y + "%";
++        pt.classList.add("placed");
++      });
++    };
++    $$(".shot", stage).forEach(shot => {
++      const im = shot.querySelector("img");
++      if (!im) return;
++      if (im.complete && im.naturalWidth) place(shot);
++      else im.addEventListener("load", () => place(shot), { once: true });
++      im.addEventListener("error", () => {
++        const box = document.createElement("div");
++        box.className = "shot-missing";
++        box.textContent = im.alt;
++        shot.replaceWith(box);
++      }, { once: true });
++    });
++
++    const toggle = document.querySelector("[data-points-toggle]");
++    const setPts = on => {
++      stage.classList.toggle("pts-on", on);
++      if (toggle) toggle.setAttribute("aria-pressed", String(on));
++      store.set("eri.points", on ? "1" : "0");
++    };
++    setPts(store.get("eri.points") !== "0");
++    if (toggle) { toggle.hidden = false; toggle.addEventListener("click", () => setPts(stage.classList.contains("pts-on") === false)); }
++
++    const seg = document.querySelector("[data-seg]");
++    if (seg) {
++      seg.hidden = false;
++      $$("button", seg).forEach(b => b.addEventListener("click", () => {
++        stage.dataset.view = b.dataset.view;
++        $$("button", seg).forEach(x => x.setAttribute("aria-pressed", String(x === b)));
++      }));
++    }
++  }
++})();
+diff --git a/eri/web/static/fonts.css b/eri/web/static/fonts.css
+new file mode 100644
+index 0000000..7af8a82
+--- /dev/null
++++ b/eri/web/static/fonts.css
+@@ -0,0 +1,5 @@
++/* Loaded only when Be Vietnam Pro .woff2 files are present in this folder (see fonts/README.md). */
++@font-face { font-family: "Be Vietnam Pro"; font-weight: 400; font-display: swap; src: local("Be Vietnam Pro"), url("fonts/BeVietnamPro-Regular.woff2") format("woff2"); }
++@font-face { font-family: "Be Vietnam Pro"; font-weight: 500; font-display: swap; src: local("Be Vietnam Pro Medium"), url("fonts/BeVietnamPro-Medium.woff2") format("woff2"); }
++@font-face { font-family: "Be Vietnam Pro"; font-weight: 600; font-display: swap; src: local("Be Vietnam Pro SemiBold"), url("fonts/BeVietnamPro-SemiBold.woff2") format("woff2"); }
++@font-face { font-family: "Be Vietnam Pro"; font-weight: 700; font-display: swap; src: local("Be Vietnam Pro Bold"), url("fonts/BeVietnamPro-Bold.woff2") format("woff2"); }
+diff --git a/eri/web/static/fonts/README.md b/eri/web/static/fonts/README.md
+new file mode 100644
+index 0000000..b7d1ccd
+--- /dev/null
++++ b/eri/web/static/fonts/README.md
+@@ -0,0 +1,15 @@
++# Fonts
++
++The review screen uses **Be Vietnam Pro** (SIL Open Font License 1.1), the same family as the landing page.
++It is self-hosted because the Content-Security-Policy allows no font CDN.
++
++To enable it, put these four files in this folder (from Google Fonts or the
++[google/fonts repository](https://github.com/google/fonts/tree/main/ofl/bevietnampro), converted to WOFF2),
++plus the licence as `OFL.txt`:
++
++- `BeVietnamPro-Regular.woff2`
++- `BeVietnamPro-Medium.woff2`
++- `BeVietnamPro-SemiBold.woff2`
++- `BeVietnamPro-Bold.woff2`
++
++Without them, pages fall back to the system font. The app only links `fonts.css` when the files exist.
+diff --git a/eri/web/templates/account.html b/eri/web/templates/account.html
+new file mode 100644
+index 0000000..1589497
+--- /dev/null
++++ b/eri/web/templates/account.html
+@@ -0,0 +1,22 @@
++{% extends "base.html" %}
++{% block title %}{{ t('account_title') }}{% endblock %}
++{% block main %}
++<section class="account">
++ <h1>{{ t('account_title') }}</h1>
++ <p class="lead">{{ t('signed_in_as', who=me) }}</p>
++ {% if message %}<p class="notice {{ 'error' if message.startswith('err') else '' }}" role="status">{{ t(message) }}</p>{% endif %}
++ <form method="post" action="/app/account/language" class="lang-form">
++  <input type="hidden" name="csrf" value="{{ csrf }}">
++  <fieldset>
++   <legend>{{ t('language') }}</legend>
++   <label class="choice"><input type="radio" name="language" value="en" {% if lang == 'en' %}checked{% endif %}> {{ t('lang_en') }}</label>
++   <label class="choice"><input type="radio" name="language" value="pcm" {% if lang == 'pcm' %}checked{% endif %}> {{ t('lang_pcm') }}</label>
++  </fieldset>
++  <button type="submit" class="btn primary">{{ t('save') }}</button>
++ </form>
++ <form method="post" action="/app/logout" class="signout">
++  <input type="hidden" name="csrf" value="{{ csrf }}">
++  <button type="submit" class="btn quiet">{{ t('sign_out') }}</button>
++ </form>
++</section>
++{% endblock %}
+diff --git a/eri/web/templates/base.html b/eri/web/templates/base.html
+new file mode 100644
+index 0000000..3f8c8b5
+--- /dev/null
++++ b/eri/web/templates/base.html
+@@ -0,0 +1,41 @@
++<!doctype html>
++<html lang="{{ 'pcm' if lang == 'pcm' else 'en' }}">
++<head>
++<meta charset="utf-8">
++<meta name="viewport" content="width=device-width, initial-scale=1">
++<meta name="referrer" content="no-referrer">
++<title>Ẹ̀rí: {% block title %}{{ t("brand_line") }}{% endblock %}</title>
++{% if fonts %}<link rel="stylesheet" href="/app/static/fonts.css">{% endif %}
++<link rel="stylesheet" href="/app/static/app.css">
++<script src="/app/static/app.js" defer></script>
++</head>
++<body class="{% block body_class %}{% endblock %}">
++<a class="skip" href="#main">{{ t('skip') }}</a>
++<header class="top">
++ <div class="bar">
++  <a class="brand" href="/app/check"><span class="brand-name">Ẹ̀rí</span><span class="brand-line">{{ t('brand_line') }}</span></a>
++  {% if me %}
++  <nav class="nav" aria-label="Main">
++   <a href="/app/check" {% if path.startswith('/app/check') %}aria-current="page"{% endif %}>{{ t('nav_check') }}</a>
++   <a href="/app/reports" {% if path.startswith('/app/reports') %}aria-current="page"{% endif %}>{{ t('nav_reports') }}</a>
++   <a href="/app/account" class="who" {% if path.startswith('/app/account') %}aria-current="page"{% endif %}>{{ me }}</a>
++  </nav>
++  {% endif %}
++ </div>
++</header>
++<main id="main" class="main">
++{% block main %}{% endblock %}
++</main>
++<footer class="foot"><p>{{ t('footer') }}</p></footer>
++{% if me %}
++<nav class="tabs" aria-label="Main">
++ <a href="/app/check" {% if path.startswith('/app/check') %}aria-current="page"{% endif %}>
++  <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="14" rx="3"/><circle cx="9" cy="10" r="1.8"/><path d="M20.5 15.5l-5-5-8 8.5"/></svg>{{ t('nav_check') }}</a>
++ <a href="/app/reports" {% if path.startswith('/app/reports') %}aria-current="page"{% endif %}>
++  <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 4.5h12M6 9.5h12M6 14.5h8M6 19.5h5"/></svg>{{ t('nav_reports') }}</a>
++ <a href="/app/account" {% if path.startswith('/app/account') %}aria-current="page"{% endif %}>
++  <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="8.5" r="3.5"/><path d="M5 20c1.2-3.6 4-5.3 7-5.3s5.8 1.7 7 5.3"/></svg>{{ t('nav_account') }}</a>
++</nav>
++{% endif %}
++</body>
++</html>
+diff --git a/eri/web/templates/check.html b/eri/web/templates/check.html
+new file mode 100644
+index 0000000..f44c477
+--- /dev/null
++++ b/eri/web/templates/check.html
+@@ -0,0 +1,75 @@
++{% extends "base.html" %}
++{% block title %}{{ t('check_title') }}{% endblock %}
++{% block body_class %}page-check{% endblock %}
++{% block main %}
++<section class="check">
++ <h1>{{ t('check_title') }}</h1>
++ <nav class="modes" aria-label="{{ t('check_title') }}">
++  <a href="/app/check" {% if mode == 'photo' %}aria-current="page"{% endif %}>{{ t('check_photo') }}</a>
++  <a href="/app/check?mode=text" {% if mode == 'text' %}aria-current="page"{% endif %}>{{ t('check_text') }}</a>
++ </nav>
++
++ {% if error %}<p class="notice error" role="alert">{{ t(error) }}</p>{% endif %}
++
++ {% if mode == 'photo' %}
++ <form method="post" action="/app/check/photo" enctype="multipart/form-data" class="drop-form" data-searching>
++  <input type="hidden" name="csrf" value="{{ csrf }}">
++  <div class="drop" data-drop>
++   <div class="drop-empty">
++    <svg aria-hidden="true" viewBox="0 0 48 48" class="drop-icon"><rect x="6" y="10" width="36" height="28" rx="6"/><circle cx="18" cy="21" r="3.5"/><path d="M42 32 31 21 14 38"/></svg>
++    <p class="drop-title">{{ t('drop_title') }}</p>
++    <div class="drop-actions">
++     <label class="btn primary" for="file">{{ t('drop_choose') }}</label>
++     <label class="btn quiet camera" for="camera">{{ t('drop_camera') }}</label>
++    </div>
++    <p class="drop-rules">{{ t('drop_rules') }}</p>
++   </div>
++   <div class="drop-preview" hidden>
++    <img alt="{{ t('preview_alt') }}" data-preview>
++    <div class="drop-actions">
++     <button type="submit" class="btn primary">{{ t('search_archive') }}</button>
++     <label class="btn quiet" for="file">{{ t('choose_another') }}</label>
++    </div>
++   </div>
++   <input id="file" name="file" type="file" accept="image/jpeg,image/png,image/webp" class="vh" data-file>
++   <input id="camera" type="file" accept="image/*" capture="environment" class="vh" data-camera>
++  </div>
++  <noscript><button type="submit" class="btn primary">{{ t('search_archive') }}</button></noscript>
++  <div class="searching" hidden aria-live="polite">
++   <p class="searching-title">{{ t('searching_archive') }}</p>
++   <div class="skel skel-head"></div>
++   <div class="skel-row"><div class="skel"></div><div class="skel"></div></div>
++  </div>
++ </form>
++ {% else %}
++ <form method="post" action="/app/check/text" class="text-form" data-searching>
++  <input type="hidden" name="csrf" value="{{ csrf }}">
++  <label for="text">{{ t('text_label') }}</label>
++  <textarea id="text" name="text" rows="5" maxlength="2000" required placeholder="{{ t('text_placeholder') }}"></textarea>
++  <p class="hint">{{ t('text_rules') }}</p>
++  <button type="submit" class="btn primary">{{ t('search_claims') }}</button>
++  <div class="searching" hidden aria-live="polite">
++   <p class="searching-title">{{ t('searching_claims') }}</p>
++   <div class="skel skel-head"></div>
++  </div>
++ </form>
++ {% endif %}
++
++ <section class="recent" aria-labelledby="recent-h">
++  <h2 id="recent-h">{{ t('recent_title') }}</h2>
++  {% if recent %}
++  <ul class="rows">
++   {% for row in recent %}
++   <li><a class="row" href="/app/reports/{{ row.id }}">
++    <span class="badge b-{{ row.label }}">{{ t('label_' ~ row.label) }}</span>
++    <span class="row-main">{{ row.where }}</span>
++    <span class="row-meta">{{ row.when }}</span>
++   </a></li>
++   {% endfor %}
++  </ul>
++  {% else %}
++  <p class="muted">{{ t('recent_empty') }}</p>
++  {% endif %}
++ </section>
++</section>
++{% endblock %}
+diff --git a/eri/web/templates/login.html b/eri/web/templates/login.html
+new file mode 100644
+index 0000000..3fa6dbc
+--- /dev/null
++++ b/eri/web/templates/login.html
+@@ -0,0 +1,20 @@
++{% extends "base.html" %}
++{% block title %}{{ t('login_title') }}{% endblock %}
++{% block body_class %}page-login{% endblock %}
++{% block main %}
++<section class="login">
++ <h1>{{ t('login_title') }}</h1>
++ <p class="lead">{{ t('login_lead') }}</p>
++ <form method="post" action="/app/login" class="login-form">
++  <input type="hidden" name="next" value="{{ next }}">
++  <label for="key">{{ t('login_key') }}</label>
++  <div class="key-row">
++   <input id="key" name="key" type="password" autocomplete="current-password" required
++          {% if error %}aria-invalid="true" aria-describedby="key-error"{% endif %}>
++   <button type="button" class="btn quiet" data-reveal="key" data-show="{{ t('login_show') }}" data-hide="{{ t('login_hide') }}" hidden>{{ t('login_show') }}</button>
++  </div>
++  {% if error %}<p class="error" id="key-error" role="alert">{{ t(error) }}</p>{% endif %}
++  <button type="submit" class="btn primary wide">{{ t('login_button') }}</button>
++ </form>
++</section>
++{% endblock %}
+diff --git a/eri/web/templates/missing.html b/eri/web/templates/missing.html
+new file mode 100644
+index 0000000..a373b1b
+--- /dev/null
++++ b/eri/web/templates/missing.html
+@@ -0,0 +1,8 @@
++{% extends "base.html" %}
++{% block title %}{{ t('nav_reports') }}{% endblock %}
++{% block main %}
++<section class="empty-page">
++ <h1>{{ t('report_missing') }}</h1>
++ <a class="btn primary" href="/app/reports">{{ t('open_reports') }}</a>
++</section>
++{% endblock %}
+diff --git a/eri/web/templates/report.html b/eri/web/templates/report.html
+new file mode 100644
+index 0000000..60ab3f8
+--- /dev/null
++++ b/eri/web/templates/report.html
+@@ -0,0 +1,139 @@
++{% extends "base.html" %}
++{% block title %}{{ t('kind_' ~ r.kind) }}{% endblock %}
++{% block body_class %}page-report{% if r.is_owner and r.best and r.decision.status == 'unconfirmed' %} has-action{% endif %}{% endblock %}
++{% block main %}
++<article class="report">
++ <header class="r-head label-{{ r.label }}">
++  <p class="r-kind"><span class="badge b-{{ r.label }}">{{ t('label_' ~ r.label) }}</span><span>{{ t('kind_' ~ r.kind) }}</span></p>
++  <h1>{{ r.summary }}</h1>
++  <ul class="facts">
++   <li>{{ r.size_line }}</li>
++   {% if r.method %}<li>{{ r.method }}</li>{% endif %}
++   <li>{{ t('sent_by', who=r.submitter) }}, {{ created }}</li>
++   {% if r.seconds is not none %}<li>{{ t('searched_in', s=r.seconds) }}</li>{% endif %}
++  </ul>
++  <p class="note">{{ r.note }}</p>
++ </header>
++
++ {% if message %}<p class="notice" role="status">{{ t(message) }}</p>{% endif %}
++ {% if error %}<p class="notice error" role="alert">{{ t(error) }}</p>{% endif %}
++
++ {% if r.best %}
++ {% set c = r.best %}
++ <section class="evidence" aria-labelledby="ev-h">
++  <div class="ev-head">
++   <h2 id="ev-h">{{ t('candidate_of', n=c.n, total=r.candidates|length) }}</h2>
++   {% if r.kind == 'image' %}
++   <div class="ev-controls">
++    <div class="seg" role="group" aria-label="{{ t('view_label') }}" data-seg hidden>
++     <button type="button" data-view="copy" aria-pressed="false">{{ t('your_copy') }}</button>
++     <button type="button" data-view="archive" aria-pressed="false">{{ t('archive_image') }}</button>
++     <button type="button" data-view="both" aria-pressed="true">{{ t('both') }}</button>
++    </div>
++    {% if c.points %}<button type="button" class="toggle" data-points-toggle aria-pressed="true" hidden>{{ t('points_toggle') }}</button>{% endif %}
++   </div>
++   {% endif %}
++  </div>
++
++  {% if r.kind == 'image' %}
++  <div class="stage" data-stage data-view="both">
++   <figure class="pane pane-copy">
++    {% if upload_ok %}
++    <div class="shot">
++     <img src="/app/media/upload/{{ r.id }}" alt="{{ t('copy_alt') }}" decoding="async">
++     {% for p in c.points %}<span class="pt" data-x="{{ p.qx }}" data-y="{{ p.qy }}" aria-hidden="true">{{ p.n }}</span>{% endfor %}
++    </div>
++    {% else %}
++    <div class="shot-missing"><p>{{ t('upload_gone') if r.is_owner else t('upload_not_yours', who=r.submitter) }}</p></div>
++    {% endif %}
++    <figcaption>{{ t('your_copy') }}</figcaption>
++   </figure>
++   <figure class="pane pane-archive">
++    <div class="shot">
++     <img src="/app/media/thumb/{{ c.item_id }}" alt="{{ t('thumb_alt', outlet=c.outlet, date=c.date) }}" decoding="async" data-thumb>
++     {% for p in c.points %}<span class="pt" data-x="{{ p.ax }}" data-y="{{ p.ay }}" aria-hidden="true">{{ p.n }}</span>{% endfor %}
++    </div>
++    <figcaption>{{ t('archive_image') }}</figcaption>
++   </figure>
++  </div>
++  <p class="pts-note">{% if c.points %}{{ t('points_note', n=c.points_total, shown=c.points|length) }}{% else %}{{ t('points_none') }}{% endif %}</p>
++
++  <dl class="signals">
++   <div><dt>{{ t('sig_points') }}</dt><dd>{{ c.inliers }}</dd><p>{{ t('sig_points_help') }}</p></div>
++   <div><dt>{{ t('sig_spread') }}</dt><dd>{{ c.spread }}</dd><p>{{ t('sig_spread_help') }}</p></div>
++   <div><dt>{{ t('sig_hash') }}</dt><dd>{{ c.hash_distance }}</dd><p>{{ t('sig_hash_help') }}</p></div>
++   <div><dt>{{ t('sig_mirrored') }}</dt><dd>{{ t('yes') if c.mirrored else t('no') }}</dd><p>{{ t('sig_mirrored_help') }}</p></div>
++  </dl>
++
++  <div class="source">
++   <p class="source-line">{{ t('published_by', outlet=c.outlet, date=c.date) }}</p>
++   {% if c.title %}<p class="source-title">{{ c.title }}</p>{% endif %}
++   {% if c.source_url %}<a class="link" href="{{ c.source_url }}" target="_blank" rel="noopener noreferrer">{{ t('open_source') }}</a>{% endif %}
++  </div>
++  {% else %}
++  <blockquote class="claim-quote"><p>{{ c.text }}</p><footer>{{ t('known_claim', family=c.family_id) }}</footer></blockquote>
++  <dl class="signals two">
++   <div><dt>{{ t('sig_meaning') }}</dt><dd>{{ '%.2f'|format(c.meaning) if c.meaning is not none else t('na') }}</dd><p>{{ t('sig_meaning_help') }}</p></div>
++   <div><dt>{{ t('sig_wording') }}</dt><dd>{{ '%.2f'|format(c.wording) if c.wording is not none else t('na') }}</dd><p>{{ t('sig_wording_help') }}</p></div>
++  </dl>
++  {% if c.fact_check_url %}<div class="source"><a class="link" href="{{ c.fact_check_url }}" target="_blank" rel="noopener noreferrer">{{ t('open_source') }}</a></div>{% endif %}
++  {% endif %}
++ </section>
++
++ <section class="decide" aria-labelledby="dec-h">
++  <h2 id="dec-h">{{ t('decide_title') }}</h2>
++  {% if r.decision.status != 'unconfirmed' %}
++   <p class="decided decided-{{ r.decision.status }}">{{ r.decision.text }}</p>
++   {% if r.decision.added_item_id %}<p class="muted">{{ t('decided_added', id=r.decision.added_item_id) }}</p>{% endif %}
++  {% elif r.is_owner %}
++   <p class="muted">{{ t('decide_help_claim') if r.kind == 'claim' else t('decide_help') }}</p>
++   <div class="decide-actions" data-action-bar>
++    <form method="post" action="/app/reports/{{ r.id }}/decide">
++     <input type="hidden" name="csrf" value="{{ csrf }}">
++     <input type="hidden" name="decision" value="confirm">
++     {% if r.kind == 'claim' %}<input type="hidden" name="family_id" value="{{ c.family_id }}">{% else %}<input type="hidden" name="item_id" value="{{ c.item_id }}">{% endif %}
++     <button type="submit" class="btn primary">{{ t('confirm_n', n=c.n) }}</button>
++    </form>
++    <form method="post" action="/app/reports/{{ r.id }}/decide">
++     <input type="hidden" name="csrf" value="{{ csrf }}">
++     <input type="hidden" name="decision" value="reject">
++     {% if r.kind == 'claim' %}<input type="hidden" name="family_id" value="{{ c.family_id }}">{% else %}<input type="hidden" name="item_id" value="{{ c.item_id }}">{% endif %}
++     <button type="submit" class="btn quiet">{{ t('reject_all') }}</button>
++    </form>
++   </div>
++   <p class="small muted">{{ t('decide_logged') }}</p>
++  {% else %}
++   <p class="muted">{{ t('decide_only', who=r.submitter) }}</p>
++  {% endif %}
++ </section>
++ {% endif %}
++
++ <section class="others" aria-labelledby="oth-h">
++  <h2 id="oth-h">{{ t('others_title') if r.best else t('closest_title') }}</h2>
++  <ol class="cands">
++   {% for o in (r.others if r.best else r.candidates) %}
++   <li class="cand">
++    <span class="cand-n" aria-hidden="true">{{ o.n }}</span>
++    <span class="badge b-{{ o.label }}">{{ t('label_' ~ o.label) }}</span>
++    {% if r.kind == 'image' %}
++    <span class="cand-main">{{ o.outlet }}, {{ o.date }}{% if o.title %}<span class="cand-title">{{ o.title }}</span>{% endif %}</span>
++    <span class="cand-sigs"><span>{{ t('sig_points') }} {{ o.inliers }}</span><span>{{ t('sig_spread') }} {{ o.spread }}</span><span>{{ t('sig_hash') }} {{ o.hash_distance }}</span></span>
++    {% if o.source_url %}<a class="link cand-link" href="{{ o.source_url }}" target="_blank" rel="noopener noreferrer">{{ t('open_source') }}</a>{% endif %}
++    {% else %}
++    <span class="cand-main">{{ t('known_claim', family=o.family_id) }}<span class="cand-title">{{ o.text }}</span></span>
++    <span class="cand-sigs"><span>{{ t('sig_meaning') }} {{ '%.2f'|format(o.meaning) if o.meaning is not none else t('na') }}</span><span>{{ t('sig_wording') }} {{ '%.2f'|format(o.wording) if o.wording is not none else t('na') }}</span></span>
++    {% endif %}
++   </li>
++   {% else %}
++   <li class="muted">—</li>
++   {% endfor %}
++  </ol>
++ </section>
++
++ <footer class="r-foot">
++  <p class="note">{{ r.note }}</p>
++  <p class="small muted">{{ t('report_ref', id=r.id) }}</p>
++  <a class="btn quiet" href="/app/check{{ '?mode=text' if r.kind == 'claim' else '' }}">{{ t('check_another') }}</a>
++ </footer>
++</article>
++{% endblock %}
+diff --git a/eri/web/templates/reports.html b/eri/web/templates/reports.html
+new file mode 100644
+index 0000000..644a1f2
+--- /dev/null
++++ b/eri/web/templates/reports.html
+@@ -0,0 +1,35 @@
++{% extends "base.html" %}
++{% block title %}{{ t('reports_title') }}{% endblock %}
++{% block main %}
++<section class="reports">
++ <h1>{{ t('reports_title') }}</h1>
++ <p class="lead">{{ t('reports_lead') }}</p>
++ <nav class="chips" aria-label="{{ t('reports_title') }}">
++  {% for f in filters %}
++  <a href="/app/reports{{ '' if f == 'all' else '?filter=' ~ f }}" {% if f == filter %}aria-current="page"{% endif %}>{{ t('filter_' ~ f) }}</a>
++  {% endfor %}
++ </nav>
++ {% if rows %}
++ <table class="table">
++  <thead><tr><th scope="col">{{ t('col_when') }}</th><th scope="col">{{ t('col_result') }}</th><th scope="col">{{ t('col_item') }}</th><th scope="col">{{ t('col_status') }}</th><th scope="col">{{ t('col_sender') }}</th></tr></thead>
++  <tbody>
++  {% for row in rows %}
++   <tr>
++    <td class="t-when"><a href="/app/reports/{{ row.id }}">{{ row.when }}</a></td>
++    <td class="t-result"><span class="badge b-{{ row.label }}">{{ t('label_' ~ row.label) }}</span><span class="t-kind">{{ t('photo_item') if row.kind == 'image' else t('text_item') }}</span></td>
++    <td class="t-item">{{ row.where }}</td>
++    <td class="t-status status-{{ row.status }}">{{ row.status_text }}</td>
++    <td class="t-sender">{{ row.submitter }}</td>
++   </tr>
++  {% endfor %}
++  </tbody>
++ </table>
++ {% if more %}<a class="btn quiet more" href="/app/reports?{{ 'filter=' ~ filter ~ '&' if filter != 'all' else '' }}page={{ next_page }}">{{ t('load_more') }}</a>{% endif %}
++ {% else %}
++ <div class="empty">
++  <p>{{ t('reports_empty') if filter == 'all' else t('reports_empty_filter') }}</p>
++  {% if filter == 'all' %}<a class="btn primary" href="/app/check">{{ t('nav_check') }}</a>{% endif %}
++ </div>
++ {% endif %}
++</section>
++{% endblock %}
+diff --git a/eri/web/views.py b/eri/web/views.py
+new file mode 100644
+index 0000000..9ccc87f
+--- /dev/null
++++ b/eri/web/views.py
+@@ -0,0 +1,212 @@
++"""Turn stored reports into what the templates show. Pure functions, no FastAPI, so they test anywhere.
++
++Wording rules (AGENTS.md 1-3) are applied here: labels are only strong / possible / not_found, every signal is
++shown on its own, titles and descriptions pass through strip_verdict again, and every report view carries the
++archive (or known-claims) size, its last-updated date, the top 5 candidates and the note.
++"""
++from __future__ import annotations
++
++import math
++from datetime import datetime
++from urllib.parse import urlparse
++
++from ..wording import strip_verdict
++
++NOTE = "This tool reports evidence. A person decides."
++LABELS = ("strong", "possible", "not_found")
++MAX_POINTS = 12          # drawn on the side-by-side view, picked spread out
++MONTHS = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
++
++
++def nice_date(value: str | None) -> str:
++    """'2022-07-17' or an ISO timestamp -> '17 Jul 2022'. Anything else is returned unchanged."""
++    if not value:
++        return ""
++    try:
++        d = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
++    except ValueError:
++        return str(value)
++    return f"{d.day} {MONTHS[d.month - 1]} {d.year}"
++
++
++def nice_time(value: str | None) -> str:
++    """ISO timestamp -> '17 Jul 2022, 14:05' (UTC, as stored)."""
++    try:
++        d = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
++    except (TypeError, ValueError):
++        return str(value or "")
++    return f"{nice_date(value)}, {d:%H:%M}"
++
++
++def safe_url(url: str | None) -> str:
++    """Only http(s) links reach a page."""
++    if not url:
++        return ""
++    p = urlparse(str(url).strip())
++    return p.geturl() if p.scheme in ("http", "https") and p.netloc else ""
++
++
++def label_of(value: str | None) -> str:
++    return value if value in LABELS else "not_found"
++
++
++def spread_points(points: list[list[float]], k: int = MAX_POINTS) -> list[dict]:
++    """Up to k point pairs, chosen far apart on the archive image so the numbers don't pile up.
++
++    Each pair is [qx, qy, ax, ay] as fractions (0-1) of the submitted image and the archive image. The
++    result is numbered from 1 in left-to-right reading order of the archive image."""
++    pts = [p for p in points or [] if len(p) == 4 and all(isinstance(v, int | float) for v in p)]
++    pts = [[min(1.0, max(0.0, float(v))) for v in p] for p in pts]
++    if not pts:
++        return []
++    chosen = [0]
++    dist = [math.dist(p[2:], pts[0][2:]) for p in pts]
++    while len(chosen) < min(k, len(pts)):
++        i = max(range(len(pts)), key=lambda j: dist[j])
++        if dist[i] <= 0:
++            break
++        chosen.append(i)
++        dist = [min(dist[j], math.dist(pts[j][2:], pts[i][2:])) for j in range(len(pts))]
++    picked = sorted((pts[i] for i in chosen), key=lambda p: (round(p[3] * 4), p[2]))
++    return [{"n": n, "qx": round(p[0] * 100, 2), "qy": round(p[1] * 100, 2),
++             "ax": round(p[2] * 100, 2), "ay": round(p[3] * 100, 2)} for n, p in enumerate(picked, 1)]
++
++
++def _status(report: dict) -> str:
++    s = report.get("status", "unconfirmed")
++    return s if s in ("confirmed", "rejected") else "unconfirmed"
++
++
++def _decision(report: dict, cands: list[dict], key: str, chosen, t) -> dict:
++    """The decision on a report, if any. `key`/`chosen` say which candidate was confirmed."""
++    status = _status(report)
++    who = report.get("decided_by", "")
++    text = ""
++    if status == "rejected":
++        text = t("decided_reject", who=who)
++    elif status == "confirmed":
++        n = next((c["n"] for c in cands if chosen is not None and c[key] == chosen), None)
++        text = t("decided_confirm", who=who, n=n) if n else t("status_confirmed", who=who) + "."
++    return {"status": status, "who": who, "text": text, "added_item_id": report.get("added_item_id")}
++
++
++def image_view(rid: str, report: dict, submitter: str, viewer: str, t) -> dict:
++    """Template context for an image report."""
++    label = label_of(report.get("label"))
++    cands = []
++    for n, c in enumerate(report.get("candidates", [])[:5], 1):
++        meta = c.get("meta") or {}
++        outlet = meta.get("outlet") or t("unknown_outlet")
++        date = nice_date(meta.get("published")) or t("unknown_date")
++        cands.append({
++            "n": n,
++            "item_id": c.get("item_id"),
++            "label": label_of(c.get("label")),
++            "inliers": int(c.get("inliers") or 0),
++            "spread": f"{round(float(c.get('spread') or 0) * 100)}%",
++            "hash_distance": c.get("hash_distance"),
++            "mirrored": bool(c.get("mirrored")),
++            "outlet": outlet,
++            "date": date,
++            "title": strip_verdict(meta.get("title") or ""),
++            "source_url": safe_url(meta.get("source_url")),
++            "points": spread_points(c.get("points") or []),
++            "points_total": len(c.get("points") or []),
++        })
++    best = cands[0] if cands and cands[0]["label"] != "not_found" else None
++    if label == "not_found":
++        summary = t("summary_not_found_image", n=report.get("archive_size", 0))
++    else:
++        where = f"{best['outlet']}, {best['date']}" if best else t("unknown_outlet")
++        summary = t(f"summary_{label}_image", where=where)
++    decision = _decision(report, cands, "item_id", report.get("confirmed_item_id"), t)
++    return {
++        "kind": "image",
++        "id": rid,
++        "label": label,
++        "summary": summary,
++        "size_line": t("archive_searched", n=report.get("archive_size", 0),
++                       date=nice_date(report.get("archive_updated_at")) or t("unknown_date")),
++        "seconds": report.get("seconds"),
++        "submitter": submitter,
++        "is_owner": viewer == submitter,
++        "candidates": cands,
++        "best": best,
++        "others": [c for c in cands if c is not best],
++        "decision": decision,
++        "note": report.get("note") or NOTE,
++    }
++
++
++def claim_view(rid: str, report: dict, submitter: str, viewer: str, t) -> dict:
++    """Template context for a claim (text) report."""
++    label = label_of(report.get("label"))
++    cands = []
++    for n, c in enumerate(report.get("candidates", [])[:5], 1):
++        cands.append({
++            "n": n,
++            "family_id": c.get("family_id", ""),
++            "label": label_of(c.get("label")),
++            "text": strip_verdict(c.get("text") or ""),
++            "meaning": c.get("meaning_similarity"),
++            "wording": c.get("wording_similarity"),
++            "fact_check_url": safe_url(c.get("fact_check_url")),
++        })
++    best = cands[0] if cands and cands[0]["label"] != "not_found" else None
++    if label == "not_found":
++        summary = t("summary_not_found_claim", n=report.get("known_claims", 0))
++    else:
++        summary = t(f"headline_{label}_claim", family=best["family_id"])   # the claim text is quoted below
++    method = t("method_main") if report.get("method", "").startswith("meaning") else t("method_baseline")
++    decision = _decision(report, cands, "family_id", report.get("decided_family_id"), t)
++    return {
++        "kind": "claim",
++        "id": rid,
++        "label": label,
++        "summary": summary,
++        "size_line": t("claims_searched", n=report.get("known_claims", 0),
++                       source=report.get("known_claims_source", ""),
++                       date=nice_date(report.get("known_claims_updated_at")) or t("unknown_date")),
++        "method": method,
++        "seconds": report.get("seconds"),
++        "submitter": submitter,
++        "is_owner": viewer == submitter,
++        "candidates": cands,
++        "best": best,
++        "others": [c for c in cands if c is not best],
++        "decision": decision,
++        "note": report.get("note") or NOTE,
++    }
++
++
++def report_view(rid: str, report: dict, submitter: str, viewer: str, t) -> dict:
++    return (claim_view if report.get("kind") == "claim" else image_view)(rid, report, submitter, viewer, t)
++
++
++def list_row(rid: str, submitter: str, created_at: str, report: dict, t) -> dict:
++    """One row of the Reports list."""
++    kind = "claim" if report.get("kind") == "claim" else "image"
++    label = label_of(report.get("label"))
++    status = _status(report)
++    who = report.get("decided_by", "")
++    cands = report.get("candidates") or []
++    top = cands[0] if cands else {}
++    if kind == "image":
++        meta = top.get("meta") or {}
++        where = (f"{meta.get('outlet') or t('unknown_outlet')}, {nice_date(meta.get('published')) or t('unknown_date')}"
++                 if label != "not_found" else t("summary_not_found_image", n=report.get("archive_size", 0)))
++    else:
++        where = (f"{t('known_claim', family=top.get('family_id', ''))}: {strip_verdict(top.get('text') or '')}"
++                 if label != "not_found" else t("summary_not_found_claim", n=report.get("known_claims", 0)))
++    status_text = {"unconfirmed": t("status_open"), "confirmed": t("status_confirmed", who=who),
++                   "rejected": t("status_rejected", who=who)}[status]
++    return {"id": rid, "kind": kind, "label": label, "where": where, "status": status,
++            "status_text": status_text, "submitter": submitter, "when": nice_time(created_at)}
++
++
++FILTERS = {"all": None, "open": "unconfirmed", "confirmed": "confirmed", "rejected": "rejected"}
++
++
++def keep(row: dict, flt: str) -> bool:
++    want = FILTERS.get(flt)
++    return want is None or row["status"] == want
+diff --git a/requirements.txt b/requirements.txt
+index 4945ebd..2b13284 100644
+--- a/requirements.txt
++++ b/requirements.txt
+@@ -3,6 +3,7 @@ numpy>=1.26
+ fastapi>=0.110
+ uvicorn[standard]>=0.29
+ python-multipart>=0.0.9
++jinja2>=3.1
+ python-dotenv>=1.0
+ pytest>=8
+ httpx>=0.27
+diff --git a/tests/test_web.py b/tests/test_web.py
+new file mode 100644
+index 0000000..7da174d
+--- /dev/null
++++ b/tests/test_web.py
+@@ -0,0 +1,236 @@
++"""Web review screen routes (/app). Synthetic scenes and temp folders only."""
++from __future__ import annotations
++
++import html
++import importlib
++import re
++import sqlite3
++
++import cv2
++import pytest
++from fastapi.testclient import TestClient
++
++from eri.matcher.archive import Archive
++from eval.degrade import degrade
++from tests.synthetic import make_dataset
++
++NOTE = "This tool reports evidence. A person decides."
++
++
++@pytest.fixture
++def web(tmp_path, monkeypatch):
++    manifest, images, _ = make_dataset(tmp_path, n_archive=6, n_neg=0)
++    Archive(tmp_path / "archive").build_from_manifest(manifest, images, verbose=False)
++    monkeypatch.setenv("ERI_ARCHIVE", str(tmp_path / "archive"))
++    monkeypatch.setenv("ERI_UPLOADS", str(tmp_path / "uploads"))
++    monkeypatch.setenv("ERI_REVIEWER_KEYS", "amina:key-a,bayo:key-b")
++    monkeypatch.setenv("ERI_SESSION_SECRET", "test-secret")
++    import eri.api.main as mod
++    mod = importlib.reload(mod)
++    return mod, images
++
++
++def _client(mod, key: str | None = None) -> TestClient:
++    c = TestClient(mod.app)
++    if key:
++        r = c.post("/app/login", data={"key": key, "next": "/app/check"}, follow_redirects=False)
++        assert r.status_code == 303 and r.headers["location"] == "/app/check"
++    return c
++
++
++def _csrf(c: TestClient, path: str = "/app/check") -> str:
++    m = re.search(r'name="csrf" value="([^"]+)"', c.get(path).text)
++    assert m
++    return m.group(1)
++
++
++def _png(img) -> bytes:
++    ok, buf = cv2.imencode(".png", img)
++    assert ok
++    return buf.tobytes()
++
++
++def _submit_photo(c: TestClient, img) -> str:
++    r = c.post("/app/check/photo", files={"file": ("q.png", _png(img), "image/png")},
++               data={"csrf": _csrf(c)}, follow_redirects=False)
++    assert r.status_code == 303
++    loc = r.headers["location"]
++    assert loc.startswith("/app/reports/")
++    return loc.rsplit("/", 1)[1]
++
++
++def _audit(mod) -> list[tuple]:
++    db = sqlite3.connect(mod.archive.root / "archive.db")
++    return db.execute("SELECT reviewer, item_id, decision FROM audit_log ORDER BY id").fetchall()
++
++
++# ---------- sign in ----------
++
++@pytest.mark.parametrize("path", ["/app/check", "/app/reports", "/app/account", "/app/reports/abc"])
++def test_pages_need_sign_in(web, path):
++    mod, _ = web
++    r = _client(mod).get(path, follow_redirects=False)
++    assert r.status_code == 303 and r.headers["location"].startswith("/app/login?next=")
++
++
++def test_wrong_key_is_refused(web):
++    mod, _ = web
++    r = _client(mod).post("/app/login", data={"key": "nope"})
++    assert r.status_code == 401
++    assert "That key isn't recognised" in html.unescape(r.text)
++
++
++def test_key_never_reaches_a_page_or_cookie(web):
++    mod, _ = web
++    c = _client(mod, "key-a")
++    assert "key-a" not in c.get("/app/check").text
++    assert all("key-a" not in v for v in c.cookies.values())
++
++
++def test_next_must_stay_inside_the_app(web):
++    mod, _ = web
++    r = _client(mod).post("/app/login", data={"key": "key-a", "next": "https://evil.example"}, follow_redirects=False)
++    assert r.headers["location"] == "/app/check"
++
++
++def test_sign_out_ends_the_session(web):
++    mod, _ = web
++    c = _client(mod, "key-a")
++    c.post("/app/logout", data={"csrf": _csrf(c)})
++    assert c.get("/app/check", follow_redirects=False).status_code == 303
++
++
++# ---------- photo flow ----------
++
++def test_photo_check_report_and_confirm_adds_to_archive(web):
++    mod, images = web
++    c = _client(mod, "key-a")
++    before = len(mod.archive)
++    rid = _submit_photo(c, degrade(cv2.imread(str(images / "a002.png")), "jpeg35"))
++
++    page = c.get(f"/app/reports/{rid}").text
++    assert page.count(NOTE) == 2
++    assert "Archive searched: 6 items" in page
++    assert "Confirm candidate 1" in page
++    assert f"/app/media/upload/{rid}" in page
++
++    img = c.get(f"/app/media/upload/{rid}")
++    assert img.status_code == 200 and img.headers["content-type"] == "image/png"
++
++    r = c.post(f"/app/reports/{rid}/decide", data={"csrf": _csrf(c), "decision": "confirm", "item_id": "3"},
++               follow_redirects=False)
++    assert r.headers["location"].endswith("?m=msg_recorded")
++    page = c.get(f"/app/reports/{rid}").text
++    assert "Confirmed by amina: candidate 1." in page
++    assert "added to the archive as item" in page
++    assert len(mod.archive) == before + 1
++    assert [a[2] for a in _audit(mod)] == ["confirm", "archive_add"]
++
++    r = c.post(f"/app/reports/{rid}/decide", data={"csrf": _csrf(c), "decision": "reject", "item_id": "3"},
++               follow_redirects=False)
++    assert r.headers["location"].endswith("?e=alert_already")
++    assert len(_audit(mod)) == 2
++
++
++def test_reject_adds_nothing(web):
++    mod, images = web
++    c = _client(mod, "key-a")
++    before = len(mod.archive)
++    rid = _submit_photo(c, cv2.imread(str(images / "a001.png")))
++    c.post(f"/app/reports/{rid}/decide", data={"csrf": _csrf(c), "decision": "reject", "item_id": "2"})
++    assert len(mod.archive) == before
++    assert "Rejected by amina" in c.get(f"/app/reports/{rid}").text
++
++
++def test_another_reviewer_cannot_see_the_upload_or_decide(web):
++    mod, images = web
++    rid = _submit_photo(_client(mod, "key-a"), cv2.imread(str(images / "a001.png")))
++    b = _client(mod, "key-b")
++    page = b.get(f"/app/reports/{rid}").text
++    assert "Only amina, who sent this item, can decide on it." in page
++    assert "Confirm candidate" not in page
++    assert b.get(f"/app/media/upload/{rid}").status_code == 403
++    r = b.post(f"/app/reports/{rid}/decide", data={"csrf": _csrf(b), "decision": "confirm", "item_id": "2"},
++               follow_redirects=False)
++    assert r.headers["location"].endswith("?e=alert_not_yours")
++    assert _audit(mod) == []
++
++
++def test_deleted_upload_is_gone(web):
++    mod, images = web
++    c = _client(mod, "key-a")
++    rid = _submit_photo(c, cv2.imread(str(images / "a001.png")))
++    (mod.UPLOADS / f"{rid}.bin").unlink()
++    assert c.get(f"/app/media/upload/{rid}").status_code == 410
++    assert "Your copy was deleted after 24 hours." in c.get(f"/app/reports/{rid}").text
++
++
++def test_csrf_is_required(web):
++    mod, images = web
++    c = _client(mod, "key-a")
++    r = c.post("/app/check/photo", files={"file": ("q.png", _png(cv2.imread(str(images / "a001.png"))), "image/png")},
++               data={"csrf": "wrong"}, follow_redirects=False)
++    assert r.headers["location"].endswith("e=err_csrf")
++    assert mod.db.execute("SELECT COUNT(*) FROM reports").fetchone()[0] == 0
++
++
++def test_not_an_image(web):
++    mod, _ = web
++    c = _client(mod, "key-a")
++    r = c.post("/app/check/photo", files={"file": ("x.png", b"not an image", "image/png")},
++               data={"csrf": _csrf(c)}, follow_redirects=False)
++    assert r.headers["location"].endswith("e=err_not_image")
++
++
++def test_unknown_message_keys_are_not_shown(web):
++    mod, _ = web
++    c = _client(mod, "key-a")
++    assert "<script>" not in c.get("/app/check?e=<script>x</script>").text
++
++
++def test_missing_report(web):
++    mod, _ = web
++    r = _client(mod, "key-a").get("/app/reports/does-not-exist")
++    assert r.status_code == 404 and "doesn't exist" in html.unescape(r.text)
++
++
++# ---------- text, list, settings, headers ----------
++
++def test_text_check(web):
++    mod, _ = web
++    c = _client(mod, "key-a")
++    r = c.post("/app/check/text", data={"csrf": _csrf(c, "/app/check?mode=text"),
++                                        "text": "Voting has been moved to next week in Kano LGA-2"},
++               follow_redirects=False)
++    page = c.get(r.headers["location"]).text
++    assert "Text check" in page
++    assert "Known claims searched: 207" in page
++    assert page.count(NOTE) == 2
++
++
++def test_reports_list_and_filters(web):
++    mod, images = web
++    c = _client(mod, "key-a")
++    rid = _submit_photo(c, cv2.imread(str(images / "a001.png")))
++    assert f"/app/reports/{rid}" in c.get("/app/reports").text
++    assert f"/app/reports/{rid}" in c.get("/app/reports?filter=open").text
++    assert f"/app/reports/{rid}" not in c.get("/app/reports?filter=confirmed").text
++
++
++def test_language_switch(web):
++    mod, _ = web
++    c = _client(mod, "key-a")
++    c.post("/app/account/language", data={"csrf": _csrf(c, "/app/account"), "language": "pcm"})
++    assert "Wetin you wan check?" in c.get("/app/check").text
++    assert mod._settings("amina")["language"] == "pcm"
++
++
++def test_security_headers_and_static(web):
++    mod, _ = web
++    c = _client(mod)
++    r = c.get("/app/login")
++    assert "script-src 'self'" in r.headers["content-security-policy"]
++    assert r.headers["x-frame-options"] == "DENY"
++    assert r.headers["referrer-policy"] == "no-referrer"
++    assert c.get("/app/static/app.css").status_code == 200
++    assert c.get("/app/static/app.js").status_code == 200
+diff --git a/tests/test_web_views.py b/tests/test_web_views.py
+new file mode 100644
+index 0000000..65a452f
+--- /dev/null
++++ b/tests/test_web_views.py
+@@ -0,0 +1,160 @@
++"""Web review screen: sessions, strings and report views. No FastAPI needed; synthetic data only."""
++from __future__ import annotations
++
++import json
++import re
++from pathlib import Path
++
++import pytest
++from jinja2 import Environment, FileSystemLoader, select_autoescape
++
++from eri.web import views
++from eri.web.i18n import LANGS, strings, translator
++from eri.web.session import Signer, csrf_ok
++from eri.wording import has_verdict_word
++
++NOTE = "This tool reports evidence. A person decides."
++WEB = Path(__file__).resolve().parents[1] / "eri" / "web"
++
++
++# ---------- sessions ----------
++
++def test_session_round_trip_and_tamper():
++    s = Signer("secret")
++    cookie, sess = s.issue("amina", now=1000)
++    assert s.read(cookie, now=1001) == sess
++    body, sig = cookie.split(".")
++    assert s.read(body + "x." + sig, now=1001) is None            # changed body
++    assert s.read(cookie[:-2] + "AA", now=1001) is None           # changed signature
++    assert Signer("other").read(cookie, now=1001) is None         # other secret
++    assert s.read(cookie, now=1000 + 13 * 3600) is None           # expired after 12 h
++
++
++def test_cookie_never_holds_the_key():
++    cookie, _ = Signer("secret").issue("amina")
++    assert "key" not in cookie.lower()
++
++
++def test_csrf():
++    _, sess = Signer("secret").issue("amina")
++    assert csrf_ok(sess, sess.csrf)
++    assert not csrf_ok(sess, "nope")
++    assert not csrf_ok(sess, "")
++    assert not csrf_ok(None, sess.csrf)
++
++
++# ---------- strings ----------
++
++def test_both_languages_have_the_same_keys():
++    en = json.loads((WEB / "i18n" / "en.json").read_text(encoding="utf-8"))
++    pcm = json.loads((WEB / "i18n" / "pcm.json").read_text(encoding="utf-8"))
++    assert en.keys() == pcm.keys()
++
++
++@pytest.mark.parametrize("lang", LANGS)
++def test_no_verdict_words_in_web_strings(lang):
++    """The screen's own strings. Report sentences come from the bot's files and are tested there."""
++    web = json.loads((WEB / "i18n" / f"{lang}.json").read_text(encoding="utf-8"))
++    for key, text in web.items():
++        assert not has_verdict_word(text), (lang, key, text)
++    assert strings(lang)["summary_not_found_image"]            # bot sentences are merged in
++
++
++@pytest.mark.parametrize("lang", LANGS)
++def test_labels_are_the_same_words_in_both_languages(lang):
++    t = translator(lang)
++    assert [t("label_strong"), t("label_possible"), t("label_not_found")] == \
++        ["Strong match", "Possible match", "Not found"]
++
++
++# ---------- views ----------
++
++def _image_report(label="strong", status="unconfirmed", **extra):
++    cand = {"item_id": 7, "label": label, "inliers": 71, "spread": 0.26, "hash_distance": 24, "mirrored": False,
++            "meta": {"outlet": "Sample Desk", "published": "2022-07-17", "title": "FALSE: Video of a rally",
++                     "source_url": "https://example.org/fc/1"},
++            "points": [[0.1 * i, 0.05 * i, 0.1 * i, 0.06 * i] for i in range(1, 10)]}
++    other = {**cand, "item_id": 8, "label": "not_found", "inliers": 0, "spread": 0.0, "points": [],
++             "meta": {**cand["meta"], "source_url": "javascript:alert(1)"}}
++    rep = {"label": label, "archive_size": 736, "archive_updated_at": "2026-11-27T10:00:00+00:00",
++           "candidates": [cand, other, other, other, other, other], "note": NOTE, "status": status}
++    rep.update(extra)
++    return rep
++
++
++def test_image_view_has_every_required_part():
++    v = views.report_view("r1", _image_report(), "amina", "amina", translator("en"))
++    assert v["summary"] == "Seen before: Sample Desk, 17 Jul 2022."
++    assert "736 items" in v["size_line"] and "27 Nov 2026" in v["size_line"]
++    assert v["note"] == NOTE
++    assert len(v["candidates"]) == 5                         # top 5 only
++    assert v["best"]["title"] == "Video of a rally"          # outlet verdict stripped again
++    assert v["candidates"][1]["source_url"] == ""            # javascript: links never reach a page
++    assert v["is_owner"]
++
++
++def test_not_found_wording_is_exact():
++    v = views.report_view("r1", _image_report(label="not_found"), "amina", "amina", translator("en"))
++    assert v["summary"].startswith("Not found in archive of 736 items.")
++    assert v["best"] is None
++
++
++def test_confirmed_report_names_the_candidate():
++    rep = _image_report(status="confirmed", decided_by="amina", confirmed_item_id=7, added_item_id=99)
++    v = views.report_view("r1", rep, "amina", "bayo", translator("en"))
++    assert v["decision"]["text"] == "Confirmed by amina: candidate 1."
++    assert v["decision"]["added_item_id"] == 99
++    assert not v["is_owner"]
++
++
++def test_claim_view_never_shows_organiser_labels():
++    rep = {"kind": "claim", "label": "possible", "known_claims": 207, "known_claims_source": "Synthetic",
++           "known_claims_updated_at": "2026-09-29", "method": "meaning and wording similarity", "note": NOTE,
++           "candidates": [{"family_id": "F06", "label": "possible", "text": "Voting moved", "label_true": "false",
++                           "meaning_similarity": 0.8, "wording_similarity": 0.5}]}
++    v = views.report_view("r2", rep, "amina", "amina", translator("en"))
++    assert v["summary"] == "Possibly resembles known claim F06."
++    assert set(v["best"]) == {"n", "family_id", "label", "text", "meaning", "wording", "fact_check_url"}
++
++
++def test_spread_points_are_few_numbered_and_in_range():
++    pts = [[i / 100, i / 100, i / 100, (100 - i) / 100] for i in range(100)]
++    out = views.spread_points(pts)
++    assert len(out) == views.MAX_POINTS
++    assert [p["n"] for p in out] == list(range(1, views.MAX_POINTS + 1))
++    assert all(0 <= p[k] <= 100 for p in out for k in ("qx", "qy", "ax", "ay"))
++    assert views.spread_points([]) == []
++    assert views.spread_points([[2, -1, "x", 0]]) == []
++
++
++def test_list_rows_and_filters():
++    t = translator("en")
++    row = views.list_row("r1", "amina", "2026-12-06T20:45:10+00:00", _image_report(), t)
++    assert row["status"] == "unconfirmed" and row["when"] == "6 Dec 2026, 20:45"
++    assert views.keep(row, "open") and not views.keep(row, "confirmed") and views.keep(row, "all")
++
++
++# ---------- templates ----------
++
++def _render(name, **ctx):
++    env = Environment(loader=FileSystemLoader(WEB / "templates"), autoescape=select_autoescape(["html"]),
++                      trim_blocks=True, lstrip_blocks=True)
++    base = {"t": translator("en"), "lang": "en", "me": "amina", "csrf": "tok", "fonts": False, "path": "/app/x"}
++    return env.get_template(name).render(**{**base, **ctx})
++
++
++def test_report_page_renders_required_parts_without_inline_script_or_style():
++    v = views.report_view("r1", _image_report(), "amina", "amina", translator("en"))
++    html = _render("report.html", r=v, created="6 Dec 2026, 20:45", upload_ok=True, error="", message="")
++    assert html.count(NOTE) == 2
++    assert "Archive searched: 736 items" in html and "Confirm candidate 1" in html
++    assert 'name="csrf" value="tok"' in html
++    assert not re.search(r"<script(?![^>]*\bsrc=)", html)          # no inline scripts (CSP)
++    assert " style=" not in html                                    # no inline styles (CSP)
++
++
++def test_other_reviewer_sees_no_decision_buttons():
++    v = views.report_view("r1", _image_report(), "amina", "bayo", translator("en"))
++    html = _render("report.html", me="bayo", r=v, created="", upload_ok=False, error="", message="")
++    assert "Confirm candidate" not in html
++    assert "Only amina, who sent this item, can decide on it." in html
+-- 
+2.43.0
+

@@ -207,7 +207,7 @@ The web review screen is served by the API at `/app` (spec: `docs/FRONTEND_BRIEF
 | Check | Send a photo (choose, drop, paste or take one) or a caption or claim |
 | Report | Label, summary, archive size and date, and the note; your copy and the archive image side by side with numbered matched points (point 2 on one is point 2 on the other); each signal on its own; Confirm or "None of these match" for the reviewer who sent the item; the other candidates, where any strong or possible one can be opened and confirmed instead |
 | Reports | Every check by the team, newest first, filtered by decision status |
-| Account | Language (English or Pidgin) and sign out |
+| Account | Who is signed in, and sign out |
 
 How it is built: Jinja templates in `eri/web/templates`, one CSS file and one small script in
 `eri/web/static`; no framework, no build step, no CDN. Pages work without JavaScript; the script adds drag
@@ -220,10 +220,23 @@ who sent it and only until the 24-hour deletion; archive images are shown only a
 The interface shares the landing page's look (Be Vietnam Pro, self-hosted under the SIL Open Font License;
 indigo and highlighter yellow).
 
-The public landing page is at `/` (English only). It explains the tool, links to sign-in and has a small demo:
+The public landing page is at `/` (English or Pidgin). It explains the tool, links to sign-in and has a small demo:
 a simplified matcher that runs in the visitor's browser on six pictures drawn by code, with sample records.
 It is not the matcher in `eri/matcher`, uploads nothing and reads nothing from the archive. Altered demo
 pictures are stamped TEST SAMPLE. The published cases on the page come from `docs/PROBLEM_STATEMENT.md`.
+
+**Take photo** asks for the camera and shows a live view; one press turns the frame into the photo to check. No
+sound is requested, nothing is sent until "Search the archive", and the camera goes off when the view closes.
+Browsers allow this only on `https://` or `localhost`. On a phone over plain `http://`, the button opens the
+phone's own camera app instead.
+
+**Language:** the globe at the top right of every page switches between English and Pidgin. For a signed-in
+reviewer it is saved to the account (and sets the Telegram bot's replies); for a visitor it is a cookie,
+`eri_lang`, holding only `en` or `pcm`.
+
+**Light or dark:** pages follow the device's setting until the reviewer uses the sun/moon button at the top of the
+Check page. The choice applies to every `/app` page and is kept in a cookie, `eri_theme`. The landing page is
+always light.
 
 Set `ERI_PUBLIC_URL` (for example `http://127.0.0.1:8000`) so Telegram replies link to the report here.
 
@@ -233,9 +246,9 @@ Image matching has no language. Fact-checkers can use Ẹ̀rí from a Telegram c
 Pidgin (`/language`; the Pidgin strings were reviewed by Ogundokun EL Mustapha Abimbola (Team Ẹ̀rí) on 5 Dec 2026). Caption and claim
 matching accepts English, Nigerian Pidgin and mixed English–Pidgin text and is measured per language on
 synthetic text; Hausa, Yoruba and Igbo are not tested. The web review screen works at 360 px and up, with
-the keyboard and without JavaScript, follows the system's light or dark setting and reduced-motion setting,
-and offers English or Pidgin (the Pidgin screen strings are a draft awaiting native-speaker review). Pages
-of the review screen load about 20 KB of CSS, one script (about 5 KB) and up to four font files (about 36 KB each, cached).
+the keyboard and without JavaScript, follows the system's light or dark setting (or the reviewer's choice) and reduced-motion setting,
+and offers English or Pidgin (the Pidgin on the screens and the landing page is a draft awaiting native-speaker review). Pages
+of the review screen load about 22 KB of CSS, about 10 KB of scripts and up to four font files (about 36 KB each, cached).
 `[fill in: WCAG 2.2 AA check of the review screen (contrast, keyboard, screen reader) and who did it]`
 
 ## Team and contributions

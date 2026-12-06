@@ -223,7 +223,7 @@ def test_reports_list_and_filters(web):
 def test_language_switch(web):
     mod, _ = web
     c = _client(mod, "key-a")
-    c.post("/app/account/language", data={"csrf": _csrf(c, "/app/account"), "language": "pcm"})
+    c.post("/language", data={"csrf": _csrf(c), "language": "pcm", "next": "/app/check"})
     assert "Wetin you wan check?" in c.get("/app/check").text
     assert mod._settings("amina")["language"] == "pcm"
 
@@ -320,3 +320,99 @@ def test_search_runs_outside_the_event_loop(web, monkeypatch):
     _submit_photo(c, img)
     c.post("/submit", headers={"X-API-Key": "key-a"}, files={"file": ("q.png", _png(img), "image/png")})
     assert loops == [None, None]
+
+
+# ---------- language menu and camera ----------
+
+def test_language_menu_is_on_every_page_and_returns_to_it(web):
+    mod, _ = web
+    visitor = _client(mod)
+    for path in ("/", "/app/login"):
+        assert "data-lang-menu" in visitor.get(path).text
+    c = _client(mod, "key-a")
+    for path in ("/app/check", "/app/reports", "/app/account"):
+        assert "data-lang-menu" in c.get(path).text
+    page = c.get("/app/check?mode=text&e=err_no_text").text
+    assert 'name="next" value="/app/check?mode=text"' in page            # keeps the tab, drops the old message
+    r = c.post("/language", data={"csrf": _csrf(c), "language": "pcm", "next": "/app/check?mode=text"},
+               follow_redirects=False)
+    assert r.status_code == 303 and r.headers["location"] == "/app/check?mode=text"
+    assert mod.saved_language("amina") == "pcm"
+    assert "Wetin you wan check?" in c.get("/app/check").text
+    assert '<html lang="pcm">' in c.get("/").text                         # the landing page follows
+
+
+def test_visitor_language_is_a_cookie_with_the_language_only(web):
+    mod, _ = web
+    c = _client(mod)
+    r = c.post("/language", data={"language": "pcm", "next": "/app/login"}, follow_redirects=False)
+    assert r.headers["location"] == "/app/login"
+    assert dict(c.cookies) == {"eri_lang": "pcm"}
+    assert '<html lang="pcm">' in c.get("/app/login").text
+
+
+def test_language_menu_refuses_bad_input(web):
+    mod, _ = web
+    c = _client(mod)
+    for nxt in ("https://evil.example", "//evil.example", "/\\evil.example", ""):
+        r = c.post("/language", data={"language": "en", "next": nxt}, follow_redirects=False)
+        assert r.headers["location"] == "/app/check"
+    c = _client(mod)
+    c.post("/language", data={"language": "<script>", "next": "/"})
+    assert "eri_lang" not in c.cookies
+    c = _client(mod, "key-a")
+    c.post("/language", data={"csrf": "wrong", "language": "pcm", "next": "/"})
+    assert mod.saved_language("amina") is None and "eri_lang" not in c.cookies
+
+
+def test_signing_in_keeps_the_saved_language_or_adopts_the_visitor_choice(web):
+    mod, _ = web
+    mod.set_language("bayo", "en")
+    for key, who, want in (("key-a", "amina", "pcm"), ("key-b", "bayo", "en")):
+        c = _client(mod)
+        c.post("/language", data={"language": "pcm", "next": "/"})
+        c.post("/app/login", data={"key": key})
+        assert mod.saved_language(who) == want and c.cookies["eri_lang"] == want
+
+
+def test_take_photo_button_and_camera_policy(web):
+    mod, _ = web
+    r = _client(mod, "key-a").get("/app/check")
+    assert "data-take-photo" in r.text and "data-cam-shoot" in r.text
+    assert " style=" not in r.text and not re.search(r"<script(?![^>]*\bsrc=)", r.text)
+    assert r.headers["permissions-policy"] == "camera=(self), microphone=(), geolocation=()"
+
+
+def test_account_has_no_language_form(web):
+    mod, _ = web
+    c = _client(mod, "key-a")
+    page = c.get("/app/account").text
+    assert 'type="radio"' not in page and "Sign out" in page
+    assert c.post("/app/account/language", data={"language": "pcm"}).status_code == 404
+
+
+def test_theme_button_is_on_check_only_and_applies_everywhere(web):
+    mod, images = web
+    c = _client(mod, "key-a")
+    rid = _submit_photo(c, cv2.imread(str(images / "a001.png")))
+    pages = ("/app/check", "/app/check?mode=text", "/app/reports", f"/app/reports/{rid}", "/app/account")
+    for path in pages:
+        page = c.get(path).text
+        assert ("data-theme-form" in page) == path.startswith("/app/check")
+        assert " data-theme=" not in page                                 # follows the device until chosen
+    for theme in ("dark", "light"):
+        r = c.post("/app/theme", data={"csrf": _csrf(c), "theme": theme, "next": "/app/check?mode=text"},
+                   follow_redirects=False)
+        assert r.headers["location"] == "/app/check?mode=text"
+        assert all(f'<html lang="en" data-theme="{theme}">' in c.get(p).text for p in pages)
+    c.post("/app/theme", data={"csrf": _csrf(c), "theme": "x\"><script>", "next": "/app/check"})
+    c.post("/app/theme", data={"csrf": "wrong", "theme": "dark", "next": "/app/check"})
+    assert c.cookies["eri_theme"] == "light"
+
+
+def test_both_dark_colour_lists_are_the_same(web):
+    mod, _ = web
+    css = _client(mod).get("/app/static/app.css").text
+    device = re.search(r':root:not\(\[data-theme="light"\]\) \{(.*?)\}', css, re.S).group(1).split()
+    chosen = re.search(r':root\[data-theme="dark"\] \{(.*?)\}', css, re.S).group(1).split()
+    assert device == chosen and "--paper:" in device

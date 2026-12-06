@@ -242,11 +242,16 @@ Where the build differs from this brief, on purpose:
   styles), not SVG, so they stay round on any image shape. Up to 12 are drawn, chosen spread out.
 - **Fonts** (Be Vietnam Pro, SIL Open Font License) are self-hosted in `eri/web/static/fonts/`, trimmed to Latin
   characters with Yoruba marks. No font CDN, because of the Content-Security-Policy.
-- **Landing page** at `/`, public and English only, adapted from the team's page. The brief says the review
+- **Take photo** opens a live camera view (`getUserMedia`, video only) on phones and laptops, instead of the
+  brief's mobile-only file field. That field remains as the fallback for phones on plain `http://`.
+- **Language menu** (globe, top right) on every page, instead of on Account. It is a `<details>` with a form, so
+  it works without JavaScript. The session cookie's path is `/` so the landing page follows the account's language.
+- **Landing page** at `/`, public, in English or Pidgin (`eri/web/i18n/landing/`), adapted from the team's page. The brief says the review
   screen is not a marketing site; `/app` still isn't. The copy was changed to follow AGENTS.md rules 1, 2, 9
   and 10 and to claim only what is built (no video, no EC8A, no embeddings for images). Its demo is browser only.
 - **Candidates:** "View" reloads the report with `?c=N`, so it works without JavaScript. Only strong and possible
   candidates open. A not_found report has nothing to decide and is left out of "Needs a decision".
-- **Account** is its own page (language, sign out) instead of a menu, so it works without JavaScript and is
+- **Light/dark button** on the Check page only; the choice (`eri_theme` cookie) applies to every `/app` page.
+- **Account** is its own page (name, sign out) instead of a menu, so it works without JavaScript and is
   the third tab on phones.
 - **Claim reports** were added (text check), since claim matching (B1) was merged first.

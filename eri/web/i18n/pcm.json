@@ -113,13 +113,20 @@
  "language": "Language",
  "lang_en": "English",
  "lang_pcm": "Pidgin",
- "save": "Save",
- "language_saved": "We don save the language.",
  "sign_out": "Sign out",
  "report_missing": "That report no dey. Check the link, or open Reports.",
  "open_reports": "Open Reports",
  "check_another": "Check another one",
  "footer": "Ẹ̀rí na prototype for the #AI4Elections Hackathon 2026. Dem never approve am for real election work.",
  "headline_strong_claim": "E resemble known claim {family} well well.",
- "headline_possible_claim": "E fit resemble known claim {family}."
+ "headline_possible_claim": "E fit resemble known claim {family}.",
+ "cam_switch": "Change camera",
+ "cam_cancel": "Cancel",
+ "cam_view": "Wetin the camera dey see",
+ "cam_denied": "Your browser block the camera. Allow camera for this site, then press Snap photo again. Or choose photo.",
+ "cam_none": "I no find camera for this device. Choose photo.",
+ "cam_busy": "The camera no gree start. Close other apps wey dey use am and try again, or choose photo.",
+ "cam_insecure": "This browser dey open camera only for secure (https) address. Choose photo.",
+ "theme_light": "Change to light mode",
+ "theme_dark": "Change to dark mode"
 }

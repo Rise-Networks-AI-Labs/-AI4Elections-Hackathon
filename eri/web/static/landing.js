@@ -4,6 +4,9 @@
 (() => {
 "use strict";
 document.documentElement.classList.add("js");
+/* texts in the page's language (eri/web/i18n/landing): tr("comparing", {n: 6}) */
+const STR = JSON.parse(document.body.dataset.strings);
+const tr = (k, v = {}) => STR[k].replace(/\{(\w+)\}/g, (_, x) => v[x]);
 const esc = s => String(s).replace(/[&<>"']/g, ch => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
 const $ = id => document.getElementById(id);
 const RM = matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -41,7 +44,7 @@ function grain(cv, r, amt) {
 }
 
 const SCENES = [
- {id:"S-01", name:"Queue at a polling unit", seed:11, first:"16 Jul 2022", found:"A calm queue during a governorship election.", shared:"Later shared as “voters chased away from this unit”.",
+ {id:"S-01", name: tr("s1_name"), seed:11, first:"16 Jul 2022", found: tr("s1_found"), shared:"Later shared as “voters chased away from this unit”.",
   draw(c, r) {
    R(c, 0, 0, W, H, lin(c, 0, 0, 0, 260, ["#8fc1e6","#e8eef0"]));
    for (let i = 0; i < 10; i++) circ(c, i * 70 + 10, 112, 34 + r() * 20, "#79a372");
@@ -58,7 +61,7 @@ const SCENES = [
    for (let i = 11; i >= 0; i--) person(c, 300 + i * 26, 380 - i * 8, 25 - i * 1.15, r);
    tree(c, 604, 330, 112, r);
   }},
- {id:"S-02", name:"Collation centre", seed:23, first:"20 Nov 2021", found:"A routine collation session, filmed by a local station.", shared:"Later shared as “results being changed tonight”.",
+ {id:"S-02", name: tr("s2_name"), seed:23, first:"20 Nov 2021", found: tr("s2_found"), shared:"Later shared as “results being changed tonight”.",
   draw(c, r) {
    R(c, 0, 0, W, 250, lin(c, 0, 0, 0, 250, ["#d8ccb1","#c3b48d"]));
    R(c, 0, 250, W, H - 250, lin(c, 0, 250, 0, H, ["#8b6e4c","#5a4530"]));
@@ -73,7 +76,7 @@ const SCENES = [
     for (let j = 0; j < 7; j++) R(c, 40 + j * 85 + r() * 30, y + 2, 18 * sc, 8 * sc, "#ffffff");
    }
   }},
- {id:"S-03", name:"Smoke on a road", seed:37, first:"3 Feb 2019", found:"A tyre fire at a 2019 street protest.", shared:"Later shared as “polling unit attacked this morning”.",
+ {id:"S-03", name: tr("s3_name"), seed:37, first:"3 Feb 2019", found: tr("s3_found"), shared:"Later shared as “polling unit attacked this morning”.",
   draw(c, r) {
    R(c, 0, 0, W, 230, lin(c, 0, 0, 0, 230, ["#a39c94","#e3c597"]));
    for (let i = 0; i < 15; i++) { const w = 30 + r() * 40, h = 18 + r() * 52; R(c, i * 45 - 10, 212 - h, w, h, i % 2 ? "#8d877e" : "#7f796f"); }
@@ -88,7 +91,7 @@ const SCENES = [
    const crowd = []; for (let i = 0; i < 28; i++) crowd.push([90 + r() * 460, 258 + r() * 100]);
    crowd.sort((a, b) => a[1] - b[1]).forEach(p => person(c, p[0], p[1], 7 + (p[1] - 250) * .17, r));
   }},
- {id:"S-04", name:"Bus at a roadside", seed:41, first:"22 Sep 2020", found:"A commuter bus waiting for passengers.", shared:"Later shared as “ballot boxes being carried away”.",
+ {id:"S-04", name: tr("s4_name"), seed:41, first:"22 Sep 2020", found: tr("s4_found"), shared:"Later shared as “ballot boxes being carried away”.",
   draw(c, r) {
    R(c, 0, 0, W, 300, lin(c, 0, 0, 0, 300, ["#6fb0df","#d4e9f3"]));
    for (const [cx, cy] of [[110, 70], [420, 50], [560, 110]]) for (let i = 0; i < 6; i++) circ(c, cx + (i - 3) * 18, cy + (r() - .5) * 14, 18 + r() * 12, "rgba(255,255,255,.92)");
@@ -104,7 +107,7 @@ const SCENES = [
    for (const x of [222, 418]) { circ(c, x, 314, 24, "#1b1b1b"); circ(c, x, 314, 10, "#9a9a9a"); }
    person(c, 118, 352, 22, r); person(c, 528, 350, 22, r); person(c, 566, 356, 21, r);
   }},
- {id:"S-05", name:"Food sacks at a market", seed:53, first:"9 Jun 2018", found:"Food sellers photographed for a report on food prices.", shared:"Later shared as “vote-buying before the poll”.",
+ {id:"S-05", name: tr("s5_name"), seed:53, first:"9 Jun 2018", found: tr("s5_found"), shared:"Later shared as “vote-buying before the poll”.",
   draw(c, r) {
    R(c, 0, 0, W, 200, lin(c, 0, 0, 0, 200, ["#e9cf9f","#f6e8cf"]));
    for (let i = 0; i < 5; i++) { const x = i * 135 - 10; R(c, x + 6, 120, 120, 140, "#3a2c22"); for (let j = 0; j < 8; j++) R(c, x + 14 + j * 13, 180 + (j % 3) * 18, 10, 12, pick(r, ["#e5b432","#c0392b","#3c9a5f","#f1efe8"])); poly(c, [x - 6, 124, x + 138, 124, x + 126, 96, x + 6, 96], i % 2 ? "#9ea4a8" : "#a55a3a"); R(c, x + 4, 120, 5, 140, "#6b5a48"); R(c, x + 122, 120, 5, 140, "#6b5a48"); }
@@ -117,7 +120,7 @@ const SCENES = [
    const sack = (x, y, st) => { rr(c, x, y, 74, 48, 16, "#efe7d4"); rr(c, x + 44, y, 30, 48, 14, "rgba(0,0,0,.08)"); R(c, x + 10, y + 18, 54, 6, st); R(c, x + 18, y + 30, 38, 4, st); };
    for (const [ox, st] of [[20, "#c0392b"], [410, "#2e86ab"]]) { for (let k = 0; k < 3; k++) sack(ox + k * 70, 370, st); for (let k = 0; k < 2; k++) sack(ox + 35 + k * 70, 326, st); sack(ox + 70, 282, st); }
   }},
- {id:"S-06", name:"Night rally", seed:67, first:"11 Mar 2023", found:"A campaign event in a different state.", shared:"Later shared as “winner celebrates before results are announced”.",
+ {id:"S-06", name: tr("s6_name"), seed:67, first:"11 Mar 2023", found: tr("s6_found"), shared:"Later shared as “winner celebrates before results are announced”.",
   draw(c, r) {
    R(c, 0, 0, W, H, lin(c, 0, 0, 0, H, ["#04061a","#1b1642"]));
    for (let i = 0; i < 46; i++) circ(c, r() * W, r() * 230, 3 + r() * 12, `hsla(${200 + r() * 140 | 0},80%,70%,${.12 + r() * .2})`);
@@ -295,13 +298,13 @@ const fmtMs = ms => ms < 1000 ? `${Math.round(ms)} ms` : `${(ms / 1000).toFixed(
 
 /* ---------- build archive ---------- */
 const ARCH = SCENES.map(s => { const cv = mk(W, H), c = cv.getContext("2d", {willReadFrequently: true}); s.draw(c, rng(s.seed)); grain(cv, rng(s.seed + 7), 14); return {...s, cv, T: integ(gray(cv, WORK)), url: cv.toDataURL("image/jpeg", .86)}; });
-const BADGE = {strong: "Strong match", possible: "Possible match", none: "Not found"};
-const TITLE = {strong: "Seen before.", possible: "Possibly seen before.", none: `Not found in archive of ${ARCH.length} items.`};
-const NOT_FOUND = "This does not mean the item is new or authentic.";
+const BADGE = {strong: tr("label_strong"), possible: tr("label_possible"), none: tr("label_not_found")};
+const TITLE = {strong: tr("seen"), possible: tr("maybe_seen"), none: tr("not_found", {n: ARCH.length})};
+const NOT_FOUND = tr("not_found_rider");
 function tags(b) {
  const area = (b.ww * b.wh) / (ARCH[b.a].T.w * ARCH[b.a].T.h), deg = Math.round(Math.abs(b.ang) * 180 / Math.PI), o = [];
- if (area < .9) o.push(`Cropped to ${Math.round(area * 100)}%`); if (b.mir) o.push("Flipped"); if (deg >= 2) o.push(`Turned ${deg}°`);
- if (b.v.cap) o.push("Caption ignored"); if (b.v.bars) o.push("Screenshot bars"); return o;
+ if (area < .9) o.push(tr("tag_crop", {n: Math.round(area * 100)})); if (b.mir) o.push(tr("tag_flip")); if (deg >= 2) o.push(tr("tag_turn", {n: deg}));
+ if (b.v.cap) o.push(tr("tag_caption")); if (b.v.bars) o.push(tr("tag_bars")); return o;
 }
 function drawFound(cv, a, b, t) {
  fit(cv, W, H); const c = cv.getContext("2d"); c.drawImage(ARCH[a].cv, 0, 0); if (!b) return;
@@ -322,7 +325,7 @@ const PILE = [
  {src: 3, square: true, crop: .2, px: .5, py: .55, rot: 2, mirror: true, r: "4deg", y: "18px"},
  {src: 5, square: true, crop: .2, px: .5, py: .7, rot: -3, mirror: false, r: "10deg", y: "56px"}
 ];
-$("pile").innerHTML = PILE.map((p, i) => { const A = ARCH[p.src]; return `<button class="vc" type="button" aria-pressed="false" aria-label="Drawn picture captioned “${esc(captionOf(A))}”. Show its sample record."><span class="in"><span class="f front"><canvas width="480" height="480"></canvas><span class="cap"><b>“${esc(captionOf(A))}”</b>Forwarded copy</span><span class="tap">Tap</span></span><span class="f back"><canvas width="640" height="420"></canvas><span class="cap"><b>First published ${esc(A.first)}</b>${esc(A.found)}</span></span></span></button>`; }).join("");
+$("pile").innerHTML = PILE.map((p, i) => { const A = ARCH[p.src]; return `<button class="vc" type="button" aria-pressed="false" aria-label="${esc(tr("card_alt", {caption: captionOf(A)}))}"><span class="in"><span class="f front"><canvas width="480" height="480"></canvas><span class="cap"><b>“${esc(captionOf(A))}”</b>${esc(tr("forwarded"))}</span><span class="tap">${esc(tr("tap"))}</span></span><span class="f back"><canvas width="640" height="420"></canvas><span class="cap"><b>${esc(tr("first", {date: A.first}))}</b>${esc(A.found)}</span></span></span></button>`; }).join("");
 const cards = [...document.querySelectorAll(".vc")];
 cards.forEach((el, i) => { el.style.setProperty("--r", PILE[i].r); el.style.setProperty("--y", PILE[i].y); el.style.setProperty("--d", `${.15 + i * .1}s`); });
 cards.forEach(c => c.addEventListener("click", () => c.setAttribute("aria-pressed", c.getAttribute("aria-pressed") !== "true")));
@@ -393,9 +396,9 @@ function opts() {
  return {rect: {cx: (r.x + r.w / 2) * W, cy: (r.y + r.h / 2) * H, w: r.w * W, h: r.h * H}, rot: DS.turn ? 4 : 0, mirror: DS.flip, caption: DS.cap, text: captionOf(A), q: DS.comp ? .32 : .9, bars: DS.shot, square: false, crop: 0, px: .5, py: .5};
 }
 function setProg(p) { $("dProg").style.width = (p * 100).toFixed(0) + "%"; }
-function waiting() { $("dBadge").className = "badge b-wait"; $("dBadge").textContent = "Searching"; $("dTitle").textContent = "Looking…"; $("dMeta").textContent = `Comparing with ${ARCH.length} sample pictures.`; }
+function waiting() { $("dBadge").className = "badge b-wait"; $("dBadge").textContent = tr("searching"); $("dTitle").textContent = tr("looking"); $("dMeta").textContent = tr("comparing", {n: ARCH.length}); }
 async function runCopy() {
- upMode = false; stage.classList.remove("dim"); $("copyLbl").textContent = "Your altered copy"; $("copyNote").hidden = false; $("upErr").textContent = "";
+ upMode = false; stage.classList.remove("dim"); $("copyLbl").textContent = tr("altered"); $("copyNote").hidden = false; $("upErr").textContent = "";
  const my = ++token; waiting(); setProg(.05);
  const qc = await makeCopy(ARCH[DS.src].cv, opts()); if (my !== token) return;
  const dc = $("dCopy"); fit(dc, qc.width, qc.height); dc.getContext("2d").drawImage(qc, 0, 0);
@@ -403,14 +406,14 @@ async function runCopy() {
  show(res, DS.src);
 }
 function show(res, known) {
- if (res.plain) { $("dBadge").className = "badge b-none"; $("dBadge").textContent = BADGE.none; $("dTitle").textContent = TITLE.none; $("dMeta").textContent = `${NOT_FOUND} This picture has too little detail for the demo to compare.`; $("dTags").innerHTML = ""; $("dTech").textContent = ""; drawFound($("dOrig"), 0, null, 0); return; }
+ if (res.plain) { $("dBadge").className = "badge b-none"; $("dBadge").textContent = BADGE.none; $("dTitle").textContent = TITLE.none; $("dMeta").textContent = `${NOT_FOUND} ${tr("plain")}`; $("dTags").innerHTML = ""; $("dTech").textContent = ""; drawFound($("dOrig"), 0, null, 0); return; }
  const b = res.best, A = ARCH[b.a], lv = level(b.d);
  $("dBadge").className = "badge b-" + lv; $("dBadge").textContent = BADGE[lv];
  $("dTitle").textContent = TITLE[lv];
- if (lv === "none") $("dMeta").textContent = known != null ? `${NOT_FOUND} Here the original is in the demo archive, and the simplified matcher missed it.` : NOT_FOUND;
- else $("dMeta").textContent = `${A.name} · first published ${A.first} · sample record`;
+ if (lv === "none") $("dMeta").textContent = known != null ? `${NOT_FOUND} ${tr("missed")}` : NOT_FOUND;
+ else $("dMeta").textContent = tr("meta", {name: A.name, date: A.first});
  $("dTags").innerHTML = lv === "none" ? "" : tags(b).map(t => `<span>${esc(t)}</span>`).join("");
- $("dTech").textContent = `Match distance ${b.d.toFixed(2)} (strong up to ${T1.toFixed(2)}) · ${res.count.toLocaleString()} regions checked in ${fmtMs(res.ms)}`;
+ $("dTech").textContent = tr("tech", {d: b.d.toFixed(2), max: T1.toFixed(2), count: res.count.toLocaleString(), time: fmtMs(res.ms)});
  const fb = $("dBadge"); fb.style.animation = "none"; void fb.offsetWidth; fb.style.animation = "";
  if (lv === "none") drawFound($("dOrig"), b.a, null, 0); else animateFound($("dOrig"), b.a, b);
 }
@@ -443,12 +446,12 @@ document.querySelectorAll(".chip[data-k]").forEach(c => c.addEventListener("clic
 $("back").addEventListener("click", runCopy);
 async function checkUpload(file) {
  const err = $("upErr"); err.textContent = ""; if (!file) return;
- if (!/^image\/(jpeg|png|webp|gif)$/.test(file.type)) { err.textContent = "That file isn't a photo we can read. Try a JPEG, PNG or WebP."; return; }
- if (file.size > 15 * 1024 * 1024) { err.textContent = "That photo is over 15 MB. Try a smaller copy."; return; }
- let bmp; try { bmp = await createImageBitmap(file); } catch (e) { err.textContent = "Couldn't open that photo. Try saving it again."; return; }
+ if (!/^image\/(jpeg|png|webp|gif)$/.test(file.type)) { err.textContent = tr("err_type"); return; }
+ if (file.size > 15 * 1024 * 1024) { err.textContent = tr("err_big"); return; }
+ let bmp; try { bmp = await createImageBitmap(file); } catch (e) { err.textContent = tr("err_open"); return; }
  const sc = Math.min(1, 960 / bmp.width), qc = mk(Math.max(1, Math.round(bmp.width * sc)), Math.max(1, Math.round(bmp.height * sc)));
  qc.getContext("2d").drawImage(bmp, 0, 0, qc.width, qc.height);
- upMode = true; stage.classList.add("dim"); $("copyLbl").textContent = "Your photo"; $("copyNote").hidden = true;
+ upMode = true; stage.classList.add("dim"); $("copyLbl").textContent = tr("own"); $("copyNote").hidden = true;
  const dc = $("dCopy"); fit(dc, qc.width, qc.height); dc.getContext("2d").drawImage(qc, 0, 0);
  const my = ++token; waiting(); setProg(.05);
  const res = await search(qc, p => my === token && setProg(p)); if (my !== token) return; show(res, null);

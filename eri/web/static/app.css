@@ -21,12 +21,18 @@
   --r-sm: 10px; --r-md: 16px; --r-lg: 24px;
   --ease: cubic-bezier(.2, .8, .2, 1);
 }
+/* dark: the device's setting, unless the reviewer chose a look on the Check page. Keep the two lists the same. */
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme="light"]) {
     color-scheme: dark;
     --paper: #121216; --panel: #1b1b21; --ink: #f2f2f5; --mute: #a6a6b0; --line: #2d2d36; --soft: #22222a;
     --acc: #8c8fff; --acc-ink: #a9abff; --on-acc: #14142b; --acc-soft: #262859; --stage: #1e2042; --warn-ink: #ffd36b; --err: #ff8a80;
   }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --paper: #121216; --panel: #1b1b21; --ink: #f2f2f5; --mute: #a6a6b0; --line: #2d2d36; --soft: #22222a;
+  --acc: #8c8fff; --acc-ink: #a9abff; --on-acc: #14142b; --acc-soft: #262859; --stage: #1e2042; --warn-ink: #ffd36b; --err: #ff8a80;
 }
 
 *, *::before, *::after { box-sizing: border-box; min-width: 0; }
@@ -59,6 +65,19 @@ p { margin: 0; }
 .nav a:hover { color: var(--ink); background: var(--soft); }
 .nav a[aria-current="page"] { color: var(--ink); background: var(--soft); }
 .nav .who { margin-left: 8px; box-shadow: inset 0 0 0 1px var(--line); }
+.bar .lang { margin-left: auto; margin-right: -12px; }
+.theme { margin-left: auto; }
+.theme + .lang { margin-left: -20px; }
+.theme button { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%;
+  background: none; color: var(--ink); cursor: pointer; }
+.theme button:hover { background: color-mix(in srgb, var(--ink) 8%, transparent); }
+.theme svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.theme .to-light, [data-theme="dark"] .theme .to-dark { display: none; }
+[data-theme="dark"] .theme .to-light { display: grid; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) .theme .to-light { display: grid; }
+  :root:not([data-theme]) .theme .to-dark { display: none; }
+}
 .main { max-width: 1120px; margin: 0 auto; padding: 28px 20px 120px; }
 .foot { max-width: 1120px; margin: 0 auto; padding: 0 20px 110px; color: var(--mute); font-size: 13px; }
 .tabs { position: fixed; inset: auto 0 0 0; z-index: 30; display: grid; grid-template-columns: repeat(3, 1fr);
@@ -126,7 +145,13 @@ label { font-weight: 600; font-size: 15px; }
 .drop-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
 .drop-rules { color: var(--mute); font-size: 14px; }
 .drop-preview img { max-height: 360px; width: auto; border-radius: var(--r-md); box-shadow: 0 18px 40px -24px rgba(20,20,60,.5); }
-.camera { display: none; }
+/* live camera view: the picture is never mirrored, so it is checked exactly as taken */
+.cam { width: min(960px, calc(100vw - 24px)); max-width: none; max-height: calc(100dvh - 24px); padding: 12px; border: 0;
+  border-radius: var(--r-lg); background: #121216; }
+.cam::backdrop { background: rgba(10, 10, 16, .72); }
+.cam video { display: block; width: 100%; height: auto; max-height: calc(100dvh - 180px); min-height: 200px; object-fit: contain;
+  border-radius: var(--r-md); background: #000; }
+.cam-bar { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 12px; }
 .drop-form noscript .btn { margin-top: 16px; }
 .text-form { display: grid; gap: 10px; max-width: 720px; }
 .text-form .btn { justify-self: start; margin-top: 6px; }
@@ -236,11 +261,6 @@ label { font-weight: 600; font-size: 15px; }
 .empty-page h1 { color: var(--ink); font-size: clamp(26px, 4vw, 36px); max-width: 24ch; }
 
 /* ---------- account ---------- */
-.lang-form { margin-top: 26px; display: grid; gap: 14px; justify-items: start; }
-fieldset { border: 0; padding: 0; margin: 0; display: grid; gap: 8px; }
-legend { font-weight: 600; margin-bottom: 6px; }
-.choice { display: flex; align-items: center; gap: 10px; font-weight: 500; min-height: 44px; }
-.choice input { width: 20px; height: 20px; accent-color: var(--acc); }
 .signout { margin-top: 36px; }
 
 /* ---------- phones: sticky decision bar ---------- */
@@ -250,7 +270,6 @@ legend { font-weight: 600; margin-bottom: 6px; }
     display: grid; grid-template-columns: 1fr 1fr; }
   .has-action .decide-actions .btn { width: 100%; padding: 0 12px; white-space: normal; text-align: center; line-height: 1.2; }
   .has-action .main { padding-bottom: 200px; }
-  .camera { display: inline-flex; }
 }
 
 /* ---------- tablets and up ---------- */
@@ -258,8 +277,10 @@ legend { font-weight: 600; margin-bottom: 6px; }
   .main { padding: 40px 28px 80px; }
   .bar { padding: 0 28px; }
   .foot { padding: 0 28px 40px; }
-  .tabs, [data-camera] { display: none; }
+  .tabs { display: none; }
   .nav { display: flex; }
+  .nav + .lang { margin-left: -12px; }
+  .nav + .theme { margin-left: -12px; }
   .brand-line { display: inline; }
   .row { grid-template-columns: auto 1fr auto; }
   .row-meta { grid-column: auto; }
