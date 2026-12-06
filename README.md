@@ -35,8 +35,8 @@ These follow the organisers' templates in
 Prototype. Image matching, caption and claim matching, the evaluation tools, the 24-hour upload deletion
 job, a review API, the archive collector and a Telegram bot (photos and text; private chats, allow-listed
 reviewers; replies in English or Nigerian Pidgin; Confirm and Reject buttons) and a web review screen
-(`/app`: side-by-side evidence with matched points, decisions, reports list, English or Pidgin) are in the
-repository. Video is not built yet. The
+(`/app`: side-by-side evidence with matched points, decisions, reports list, English or Pidgin), with a public
+landing page at `/`, are in the repository. Video is not built yet. The
 EC8A comparator was dropped for the submission.
 
 Claim matching searches the organisers' 207 synthetic claims (16 claim families). On 72 synthetic test
@@ -205,7 +205,7 @@ The web review screen is served by the API at `/app` (spec: `docs/FRONTEND_BRIEF
 | Page | What it does |
 |---|---|
 | Check | Send a photo (choose, drop, paste or take one) or a caption or claim |
-| Report | Label, summary, archive size and date, and the note; your copy and the archive image side by side with numbered matched points (point 2 on one is point 2 on the other); each signal on its own; Confirm or "None of these match" for the reviewer who sent the item; the other candidates |
+| Report | Label, summary, archive size and date, and the note; your copy and the archive image side by side with numbered matched points (point 2 on one is point 2 on the other); each signal on its own; Confirm or "None of these match" for the reviewer who sent the item; the other candidates, where any strong or possible one can be opened and confirmed instead |
 | Reports | Every check by the team, newest first, filtered by decision status |
 | Account | Language (English or Pidgin) and sign out |
 
@@ -217,8 +217,13 @@ are identical. Sign-in sets a signed, HttpOnly, SameSite=Strict cookie holding o
 expiry); every form carries a CSRF token; `/app` responses send a strict Content-Security-Policy,
 `Referrer-Policy: no-referrer` and `X-Frame-Options: DENY`. A submitted image is served only to the reviewer
 who sent it and only until the 24-hour deletion; archive images are shown only as 320 px thumbnails.
-The interface follows the landing page's look (Be Vietnam Pro, indigo and highlighter yellow); add the
-font files as `eri/web/static/fonts/README.md` describes, otherwise the system font is used.
+The interface shares the landing page's look (Be Vietnam Pro, self-hosted under the SIL Open Font License;
+indigo and highlighter yellow).
+
+The public landing page is at `/` (English only). It explains the tool, links to sign-in and has a small demo:
+a simplified matcher that runs in the visitor's browser on six pictures drawn by code, with sample records.
+It is not the matcher in `eri/matcher`, uploads nothing and reads nothing from the archive. Altered demo
+pictures are stamped TEST SAMPLE. The published cases on the page come from `docs/PROBLEM_STATEMENT.md`.
 
 Set `ERI_PUBLIC_URL` (for example `http://127.0.0.1:8000`) so Telegram replies link to the report here.
 
@@ -230,7 +235,7 @@ matching accepts English, Nigerian Pidgin and mixed English–Pidgin text and is
 synthetic text; Hausa, Yoruba and Igbo are not tested. The web review screen works at 360 px and up, with
 the keyboard and without JavaScript, follows the system's light or dark setting and reduced-motion setting,
 and offers English or Pidgin (the Pidgin screen strings are a draft awaiting native-speaker review). Pages
-load one CSS file (about 19 KB) and one script (about 5 KB).
+of the review screen load about 20 KB of CSS, one script (about 5 KB) and up to four font files (about 36 KB each, cached).
 `[fill in: WCAG 2.2 AA check of the review screen (contrast, keyboard, screen reader) and who did it]`
 
 ## Team and contributions

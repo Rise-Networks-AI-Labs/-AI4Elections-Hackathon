@@ -279,7 +279,7 @@ The agent assists; the user does these:
 | Real eval, baseline, intervals, negatives review | Done | PR #4 | 95% vs 33% baseline; false strong 0.6% |
 | B1 Claim matching | Done | PR #5 | 16 families; ONNX MiniLM + char TF-IDF; Pidgin reviewed 4 Dec; recall@1 94% (87–98%) vs 83% baseline; pcm 88% (64–96%); 0 wrong strong |
 | B2 Bot upgrade | Built; waiting at ⏸ (Pidgin strings review) | `feat/bot-review` | Confirm N / Reject: none match; API: submitter-only (403), claim decisions logged with family_id, /me/settings; replies in en/pcm; photo + caption = two replies |
-| B3 Web review screen | Built; waiting at ⏸ (screenshots reviewed; Pidgin screen strings need review) | `feat/web-review` | `/app`: sign in, check photo or text, report with side-by-side matched points, decisions, reports list, account; no HTMX (plain forms + 5 KB script); CSP, CSRF, signed cookie |
+| B3 Web review screen | Built; waiting at ⏸ (user to review screenshots and the Pidgin screen strings) | `feat/web-review` | `/app`: sign in, check photo or text, report with side-by-side matched points, decisions, reports list, account; no HTMX (plain forms + small script); CSP, CSRF, signed cookie; public landing page at `/` with a browser-only demo |
 | B4 Video keyframes | Not started | | |
 | B5 Freeze and docs | Not started | | |
 | B6 Submission | Not started | | |

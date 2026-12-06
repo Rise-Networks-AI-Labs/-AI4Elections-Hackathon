@@ -117,7 +117,8 @@ eri/
     known.py      loads them; SOURCE (commit, date, licence)
     embed.py      paraphrase-multilingual-MiniLM-L12-v2 via ONNX Runtime; one-time download to ERI_MODELS
     match.py      char 3-5-gram TF-IDF (wording) + embeddings (meaning); labels from thresholds.json
-  web/            web review screen at /app (docs/FRONTEND_BRIEF.md): routes.py (pages, media, security
+  web/            landing page at / (landing.py: cases; its demo runs only in the browser) and web review
+                  screen at /app (docs/FRONTEND_BRIEF.md): routes.py (pages, media, security
                   headers), views.py (report -> page data, pure), session.py (signed cookie, CSRF),
                   i18n/ (en, pcm screen strings; report sentences come from bot/strings), templates/, static/
   bot/            Telegram bot (long polling) -> POST /submit, POST /claims/match, decisions by button;

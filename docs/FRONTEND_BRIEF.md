@@ -240,8 +240,13 @@ Where the build differs from this brief, on purpose:
   removes a vendored dependency and keeps every page working without JavaScript.
 - **Matched points** are drawn as numbered highlighter dots placed by the script (CSP forbids inline
   styles), not SVG, so they stay round on any image shape. Up to 12 are drawn, chosen spread out.
-- **Fonts** are self-hosted only when the files are added (`eri/web/static/fonts/README.md`); otherwise the
-  system font is used. No font CDN, because of the Content-Security-Policy.
+- **Fonts** (Be Vietnam Pro, SIL Open Font License) are self-hosted in `eri/web/static/fonts/`, trimmed to Latin
+  characters with Yoruba marks. No font CDN, because of the Content-Security-Policy.
+- **Landing page** at `/`, public and English only, adapted from the team's page. The brief says the review
+  screen is not a marketing site; `/app` still isn't. The copy was changed to follow AGENTS.md rules 1, 2, 9
+  and 10 and to claim only what is built (no video, no EC8A, no embeddings for images). Its demo is browser only.
+- **Candidates:** "View" reloads the report with `?c=N`, so it works without JavaScript. Only strong and possible
+  candidates open. A not_found report has nothing to decide and is left out of "Needs a decision".
 - **Account** is its own page (language, sign out) instead of a menu, so it works without JavaScript and is
   the third tab on phones.
 - **Claim reports** were added (text check), since claim matching (B1) was merged first.

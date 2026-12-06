@@ -60,7 +60,9 @@ Tick items here as they land, in the same pull request as the work.
 - [x] 8 strong negatives reviewed (team, 2 Dec 2026): 7 reused photos removed, 1 wrong `strong`; recorded
       in `EVALUATION_REPORT.md` section 8
 - [x] Confirmed items added to the archive (learn loop), logged as `archive_add`
-- [x] Web review screen (`/app`; Pidgin screen strings await native-speaker review)
+- [x] Web review screen (`/app`) and landing page (`/`)
+- [ ] Pidgin screen strings (`eri/web/i18n/pcm.json`) reviewed by a native speaker
+- [ ] Review screen screenshots approved by the team
 - [x] Caption and claim matching, per language (`feat/claim-matching`: API `POST /claims/match`, bot text
       messages and photo captions; Pidgin test texts reviewed 4 Dec 2026; recall@1 94% (87–98%) vs 83%
       wording-only baseline, see `EVALUATION_REPORT.md`)
