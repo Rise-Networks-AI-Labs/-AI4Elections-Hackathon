@@ -82,7 +82,7 @@ The live site searches 24 sample photos, not the team's fact-check archive, and 
 You need Git and Python 3.11 or later. No keys or accounts are needed.
 
 ```bash
-git clone https://github.com/Jacobi100/Eri.git && cd Eri
+git clone https://github.com/Jacobi100/Eri-AI4Elections.git && cd Eri-AI4Elections
 python3 -m venv .venv && source .venv/bin/activate      # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
 python -m eri.demo serve

@@ -17,7 +17,7 @@ from urllib.parse import urlsplit
 
 import httpx
 
-USER_AGENT = "EriResearchPrototype/0.1 (+https://github.com/Jacobi100/Eri; #AI4Elections hackathon)"
+USER_AGENT = "EriResearchPrototype/0.1 (+https://github.com/Jacobi100/Eri-AI4Elections; #AI4Elections hackathon)"
 TIMEOUT_S = 20.0
 MAX_RETRIES = 2
 BACKOFF_S = (5.0, 15.0)

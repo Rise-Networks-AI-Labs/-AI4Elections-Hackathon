@@ -8,8 +8,9 @@ Tick items here as they land, in the same pull request as the work.
 
 ## Decisions to get from the organisers or mentors (do first)
 
-- [ ] Repo: the rules ask for a **public repo forked from the hackathon template**. Ask whether Jacobi100/Eri
-      (created fresh) is acceptable as a public repo, or move the code into a fork. Owner: `[ ]`
+- [x] Repo: public fork of the hackathon template, <https://github.com/Jacobi100/Eri-AI4Elections> (7 Dec). The
+      template's files were replaced by the project and stay in the history.
+- [ ] Ask the organisers whether replacing the template's files is fine. Owner: `[ ]`
 - [ ] Team: written confirmation that both members are registered (membership was fixed at kickoff). Owner: `[ ]`
 - [ ] Legal/data-protection mentor clinic (clinics run until 30 Nov): archive of copyrighted fact-check images
       that may show faces. Record the advice in SAFETY_AND_LIMITATIONS.md section 3. Owner: `[ ]`
@@ -18,7 +19,7 @@ Tick items here as they land, in the same pull request as the work.
 ## Minimum submission package (general rules)
 
 - [ ] Working prototype runs from the README on a clean clone (test it on a fresh machine or Codespace)
-- [ ] Public repo, open licence (code MIT in `LICENSE`; docs CC BY 4.0 stated in README)
+- [x] Public repo, open licence (code MIT in `LICENSE`; docs CC BY 4.0 stated in README)
 - [ ] Problem statement, at most one page: `docs/PROBLEM_STATEMENT.md`
 - [ ] Methodology: approach, data used, evaluation method (README "How it works" + `docs/EVALUATION_REPORT.md`)
 - [ ] Evidence: metrics with test-set description, screenshots or recording, failure cases: `docs/EVALUATION_REPORT.md`
@@ -29,7 +30,8 @@ Tick items here as they land, in the same pull request as the work.
 
 ## Before the repo goes public
 
-- [ ] `git log --all -- data .env` shows nothing ever committed; no images, manifest or archive DB in history
+- [x] No `.env`, fact-check images, manifest or archive DB in the public history (checked 7 Dec; its `data/synthetic/`
+      is the organisers' own)
 - [ ] Telegram bot token and reviewer API keys rotated (they appeared in screenshots); new values only in `.env`
 - [ ] Contact email in docs agreed by the team
 - [ ] No fact-check archive images in screenshots or the demo video; use the sample archive (`python -m eri.demo serve`) or synthetic scenes only (TEST SAMPLE copies of real images are never published either)

@@ -34,7 +34,7 @@ https://github.com/Rise-Networks-AI-Labs/-AI4Elections-Hackathon (general rules:
 synthetic data: `data/synthetic/`). When it changes, update this file and `docs/SUBMISSION_CHECKLIST.md`.
 
 - **Minimum package (13 Dec):** working prototype that runs from the README; public repo
-  (the rules say forked from the hackathon template; pending organiser answer, see checklist);
+  forked from the hackathon template (ours: https://github.com/Jacobi100/Eri-AI4Elections);
   one-page problem statement; methodology; evidence (metrics with test-set description,
   screenshots or recording, failure cases); model card, safety and limitations, datasheet in the
   organisers' templates; demo video of 3 minutes or less. Idea-only or mock-up entries are ineligible.
