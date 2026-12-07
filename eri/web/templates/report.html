@@ -68,7 +68,7 @@
   <div class="source">
    <p class="source-line">{{ t('published_by', outlet=c.outlet, date=c.date) }}</p>
    {% if c.title %}<p class="source-title">{{ c.title }}</p>{% endif %}
-   {% if c.source_url %}<a class="link" href="{{ c.source_url }}" target="_blank" rel="noopener noreferrer">{{ t('open_source') }}</a>{% endif %}
+   {% if c.source_url %}<a class="link" href="{{ c.source_url }}" target="_blank" rel="noopener noreferrer">{{ t(c.source_link) }}</a>{% endif %}
   </div>
   {% else %}
   <blockquote class="claim-quote"><p>{{ c.text }}</p><footer>{{ t('known_claim', family=c.family_id) }}</footer></blockquote>
@@ -118,7 +118,7 @@
     {% if r.kind == 'image' %}
     <span class="cand-main">{{ o.outlet }}, {{ o.date }}{% if o.title %}<span class="cand-title">{{ o.title }}</span>{% endif %}</span>
     <span class="cand-sigs"><span>{{ t('sig_points') }} {{ o.inliers }}</span><span>{{ t('sig_spread') }} {{ o.spread }}</span><span>{{ t('sig_hash') }} {{ o.hash_distance }}</span></span>
-    {% if o.source_url %}<a class="link cand-link" href="{{ o.source_url }}" target="_blank" rel="noopener noreferrer">{{ t('open_source') }}</a>{% endif %}
+    {% if o.source_url %}<a class="link cand-link" href="{{ o.source_url }}" target="_blank" rel="noopener noreferrer">{{ t(o.source_link) }}</a>{% endif %}
     {% else %}
     <span class="cand-main">{{ t('known_claim', family=o.family_id) }}<span class="cand-title">{{ o.text }}</span></span>
     <span class="cand-sigs"><span>{{ t('sig_meaning') }} {{ '%.2f'|format(o.meaning) if o.meaning is not none else t('na') }}</span><span>{{ t('sig_wording') }} {{ '%.2f'|format(o.wording) if o.wording is not none else t('na') }}</span></span>

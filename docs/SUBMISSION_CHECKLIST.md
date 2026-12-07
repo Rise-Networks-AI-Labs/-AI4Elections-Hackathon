@@ -32,7 +32,7 @@ Tick items here as they land, in the same pull request as the work.
 - [ ] `git log --all -- data .env` shows nothing ever committed; no images, manifest or archive DB in history
 - [ ] Telegram bot token and reviewer API keys rotated (they appeared in screenshots); new values only in `.env`
 - [ ] Contact email in docs agreed by the team
-- [ ] No real archive images in screenshots or the demo video; use synthetic scenes only (TEST SAMPLE copies of real images are never published either)
+- [ ] No fact-check archive images in screenshots or the demo video; use the sample archive (`python -m eri.demo serve`) or synthetic scenes only (TEST SAMPLE copies of real images are never published either)
 
 ## Judging rubric coverage
 

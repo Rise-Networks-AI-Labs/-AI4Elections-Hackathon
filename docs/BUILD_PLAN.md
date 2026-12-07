@@ -36,7 +36,8 @@ B1 Claim matching ──┐
 | B1 Claim matching | `feat/claim-matching` | 4–5 Dec | — | No (15% of score) |
 | B2 Bot upgrade | `feat/bot-review` | 5 Dec | B1 (text messages) | Pidgin no; buttons only if late |
 | B3 Web review screen | `feat/web-review` | 6–8 Dec (start by 6 Dec) | — | No (demo centrepiece) |
-| B4 Video keyframes | `feat/video` | 8–9 Dec | B3 merged | Yes, first to cut |
+| B4 Video keyframes | `feat/video` | Cut on 7 Dec | B3 merged | Cut |
+| B4a–B4c Sample archive, guest access, live site | `feat/demo-archive`, `feat/guest-access`, `feat/deploy` | 7–9 Dec | B3 merged | Live site yes; sample archive no |
 | B5 Freeze and docs | `docs/freeze` | 10–11 Dec | all merged | No |
 | B6 Submission | — | 12–13 Dec | B5 | No |
 
@@ -280,6 +281,9 @@ The agent assists; the user does these:
 | B1 Claim matching | Done | PR #5 | 16 families; ONNX MiniLM + char TF-IDF; Pidgin reviewed 4 Dec; recall@1 94% (87–98%) vs 83% baseline; pcm 88% (64–96%); 0 wrong strong |
 | B2 Bot upgrade | Built; waiting at ⏸ (Pidgin strings review) | `feat/bot-review` | Confirm N / Reject: none match; API: submitter-only (403), claim decisions logged with family_id, /me/settings; replies in en/pcm; photo + caption = two replies |
 | B3 Web review screen | Built; waiting at ⏸ (user to review screenshots and the Pidgin screen strings) | `feat/web-review` | `/app`: sign in, check photo or text, report with side-by-side matched points, decisions, reports list, account; no HTMX (plain forms + small script); CSP, CSRF, signed cookie; public landing page at `/` with a browser-only demo |
-| B4 Video keyframes | Not started | | |
+| B4 Video keyframes | Cut on 7 Dec | | Replaced by B4a–B4c |
+| B4a Sample archive | Built; waiting for review | `feat/demo-archive` | `python -m eri.demo serve`; 24 openly licensed photos, 4 stamped photos to try |
+| B4b Guest access | Not started | `feat/guest-access` | Sample archive only; own reports; practice decisions; deleted after 24 h |
+| B4c Live site | Not started | `feat/deploy` | Limits, image size check, Render |
 | B5 Freeze and docs | Not started | | |
 | B6 Submission | Not started | | |

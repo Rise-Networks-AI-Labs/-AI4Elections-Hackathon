@@ -46,6 +46,11 @@ def safe_url(url: str | None) -> str:
     return p.geturl() if p.scheme in ("http", "https") and p.netloc else ""
 
 
+def _source_link(url: str) -> str:
+    """The text key for an item's link. Sample archive items (eri.demo) are photo pages, not fact-checks."""
+    return "open_photo" if urlparse(url).hostname == "commons.wikimedia.org" else "open_source"
+
+
 def label_of(value: str | None) -> str:
     return value if value in LABELS else "not_found"
 
@@ -120,6 +125,7 @@ def image_view(rid: str, report: dict, submitter: str, viewer: str, t, open_n: i
             "date": date,
             "title": strip_verdict(meta.get("title") or ""),
             "source_url": safe_url(meta.get("source_url")),
+            "source_link": _source_link(meta.get("source_url") or ""),
             "points": spread_points(c.get("points") or []),
             "points_total": len(c.get("points") or []),
         })
