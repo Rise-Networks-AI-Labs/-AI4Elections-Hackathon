@@ -1,7 +1,7 @@
 """A small sample archive, so anyone can try Ẹ̀rí without the team's fact-check archive (which stays private).
 
     python -m eri.demo           build it in data/demo
-    python -m eri.demo serve     build it if needed, then start the app on it with a one-time reviewer key
+    python -m eri.demo serve     build it if needed, then start the app on it with guest access and a one-time key
 
 The archive is 24 openly licensed photos of Nigeria from Wikimedia Commons (photos/, archive.csv), each with its
 real photographer, upload date and page. `published` is the day the photo was uploaded to Commons, not the day

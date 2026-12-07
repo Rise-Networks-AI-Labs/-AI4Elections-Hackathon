@@ -129,5 +129,21 @@
  "cam_insecure": "This browser only opens the camera on a secure (https) address. Choose a photo instead.",
  "theme_light": "Switch to light mode",
  "theme_dark": "Switch to dark mode",
- "open_photo": "Open the photo's page"
+ "open_photo": "Open the photo's page",
+ "guest": "Guest",
+ "reviewer": "Reviewer",
+ "guest_title": "Try Ẹ̀rí",
+ "guest_lead": "No account needed. Check a photo or a caption against a sample archive of openly licensed photos of Nigeria.",
+ "guest_button": "Continue as guest",
+ "guest_note": "Only you can see your checks. We delete them after 24 hours, or when you sign out. Don't send private photos.",
+ "login_photo_alt": "Voters in a long queue",
+ "photo_by": "Photo: {who}",
+ "guest_account": "You are using Ẹ̀rí as a guest. Signing out deletes your checks.",
+ "guest_reports_lead": "Your checks, newest first. Only you can see them, and they are deleted after 24 hours.",
+ "practice_note": "This is practice on the sample archive: nothing is added to it.",
+ "samples_title": "No photo? Try one of these",
+ "sample_cropped": "Cropped",
+ "sample_flipped": "Flipped",
+ "sample_screenshot": "Screenshot",
+ "sample_not_in_archive": "Not in the archive"
 }

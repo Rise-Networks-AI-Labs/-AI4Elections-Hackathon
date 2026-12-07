@@ -158,5 +158,8 @@
  "photos_cropped": "We crop dem and change the size.",
  "js_mix": "The demo dey use {photos} photos from Nigeria and {drawn} drawn pictures.",
  "q7": "Where the photos from come?",
- "a7": "Na for Nigeria dem snap dem. The people wey share dem under open licence na:"
+ "a7": "Na for Nigeria dem snap dem. The people wey share dem under open licence na:",
+ "hero_cta_guest": "Try am as guest",
+ "who3_guest": "Dem fit try am as guest, for sample archive. Na only reviewers get the fact-check archive.",
+ "a4_guest": "Anybody fit try am as guest for sample archive, without account. The full tool na for fact-checkers wey get reviewer key from the team."
 }

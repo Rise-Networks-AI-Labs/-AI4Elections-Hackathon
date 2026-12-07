@@ -3,7 +3,7 @@
 {% block main %}
 <section class="reports">
  <h1>{{ t('reports_title') }}</h1>
- <p class="lead">{{ t('reports_lead') }}</p>
+ <p class="lead">{{ t('guest_reports_lead') if is_guest else t('reports_lead') }}</p>
  <nav class="chips" aria-label="{{ t('reports_title') }}">
   {% for f in filters %}
   <a href="/app/reports{{ '' if f == 'all' else '?filter=' ~ f }}" {% if f == filter %}aria-current="page"{% endif %}>{{ t('filter_' ~ f) }}</a>
@@ -11,7 +11,7 @@
  </nav>
  {% if rows %}
  <table class="table">
-  <thead><tr><th scope="col">{{ t('col_when') }}</th><th scope="col">{{ t('col_result') }}</th><th scope="col">{{ t('col_item') }}</th><th scope="col">{{ t('col_status') }}</th><th scope="col">{{ t('col_sender') }}</th></tr></thead>
+  <thead><tr><th scope="col">{{ t('col_when') }}</th><th scope="col">{{ t('col_result') }}</th><th scope="col">{{ t('col_item') }}</th><th scope="col">{{ t('col_status') }}</th>{% if not is_guest %}<th scope="col">{{ t('col_sender') }}</th>{% endif %}</tr></thead>
   <tbody>
   {% for row in rows %}
    <tr>
@@ -19,7 +19,8 @@
     <td class="t-result"><span class="badge b-{{ row.label }}">{{ t('label_' ~ row.label) }}</span><span class="t-kind">{{ t('photo_item') if row.kind == 'image' else t('text_item') }}</span></td>
     <td class="t-item">{{ row.where }}</td>
     <td class="t-status status-{{ row.status }}">{{ row.status_text }}</td>
-    <td class="t-sender">{{ row.submitter }}</td>
+    {% if not is_guest %}<td class="t-sender">{{ row.submitter }}</td>{% endif %}
+
    </tr>
   {% endfor %}
   </tbody>

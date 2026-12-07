@@ -23,12 +23,13 @@ hashed credentials before any pilot (model card B5).
 from __future__ import annotations
 
 import json
+import logging
 import os
-import sqlite3
 import threading
 import time
 import uuid
-from collections.abc import Iterator
+from collections.abc import AsyncIterator, Iterator
+from contextlib import asynccontextmanager
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Literal
@@ -38,8 +39,10 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
+from eri import guests, retention
 from eri.claims.match import MAX_CHARS, ClaimMatcher, default_matcher
 from eri.config import load_env
+from eri.db import ThreadDB
 from eri.matcher.archive import Archive
 from eri.matcher.features import decode_bytes, load_image
 from eri.matcher.match import match
@@ -51,9 +54,24 @@ UPLOADS = Path(os.getenv("ERI_UPLOADS", "data/uploads"))
 MAX_BYTES = 15 * 1024 * 1024
 UPLOADS.mkdir(parents=True, exist_ok=True)
 
-app = FastAPI(title="Ẹ̀rí", description="Evidence for fact-checkers. A person decides.")
+
+
+@asynccontextmanager
+async def _lifespan(_: FastAPI) -> AsyncIterator[None]:
+    """With guest access on, the app deletes old uploads and guest reports itself."""
+    stop = threading.Event()
+    if guests_on():
+        threading.Thread(target=retention.keep_clean, args=(Path(ARCHIVE_DIR) / "archive.db", UPLOADS, stop),
+                         daemon=True).start()
+    elif guests.wanted():
+        logging.getLogger("eri").warning("ERI_GUESTS is set but this is not the sample archive: guest access stays off")
+    yield
+    stop.set()
+
+
+app = FastAPI(title="Ẹ̀rí", description="Evidence for fact-checkers. A person decides.", lifespan=_lifespan)
 archive = Archive(ARCHIVE_DIR)
-db = sqlite3.connect(Path(ARCHIVE_DIR) / "archive.db", check_same_thread=False)
+db = ThreadDB(Path(ARCHIVE_DIR) / "archive.db")
 db.executescript("""
 CREATE TABLE IF NOT EXISTS reports (id TEXT PRIMARY KEY, reviewer TEXT, created_at TEXT, report TEXT);
 CREATE TABLE IF NOT EXISTS audit_log (
@@ -71,7 +89,13 @@ _CLAIMS_LOCK = threading.Lock()
 _claims: ClaimMatcher | None = None   # built on the first claim request (loads the model once)
 
 _KEYS = {k: name for name, k in
-         (pair.split(":", 1) for pair in os.getenv("ERI_REVIEWER_KEYS", "").split(",") if ":" in pair)}
+         (pair.split(":", 1) for pair in os.getenv("ERI_REVIEWER_KEYS", "").split(",") if ":" in pair)
+         if not guests.is_guest(name.strip())}
+
+
+def guests_on() -> bool:
+    """Both locks: the setting, and an archive that holds only the sample photos."""
+    return guests.wanted() and archive.is_sample
 
 
 def reviewer(x_api_key: str | None = Header(None)) -> str:
@@ -131,10 +155,10 @@ def submit_image(raw: bytes, who: str) -> dict:
 @app.get("/reports/{rid}")
 def get_report(rid: str, who: str = Depends(reviewer)):
     rid = _clean_id(rid)
-    row = db.execute("SELECT report FROM reports WHERE id=?", (rid,)).fetchone()
-    if not row:
+    row = db.execute("SELECT reviewer, report FROM reports WHERE id=?", (rid,)).fetchone()
+    if not row or not guests.can_see(who, row[0]):
         raise HTTPException(404, "No such report")
-    return json.loads(row[0])
+    return json.loads(row[1])
 
 
 class Decision(BaseModel):
@@ -173,7 +197,9 @@ def _decide(rid: str, d: Decision, who: str) -> dict:
         raise HTTPException(400, "item_id is not a candidate in this report")
 
     added = None
-    if d.decision == "confirm":
+    if archive.is_sample:
+        report["practice"] = True        # the sample archive never grows: an upload must not be shown to strangers
+    elif d.decision == "confirm":
         # Learn step: the submitted image joins the archive under the reviewer's name, with the
         # confirmed candidate's source details. Nothing is added on reject.
         up = _upload_path(rid)

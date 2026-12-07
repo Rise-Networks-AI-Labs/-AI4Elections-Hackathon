@@ -2,8 +2,26 @@
 {% block title %}{{ t('login_title') }}{% endblock %}
 {% block body_class %}page-login{% endblock %}
 {% block main %}
+<figure class="login-photo">
+ <img src="/app/static/img/{{ photo.src }}" alt="{{ t('login_photo_alt') }}" width="1280" height="853">
+ <figcaption><a href="{{ photo.source }}" rel="noopener noreferrer">{{ t('photo_by', who=photo.credit) }}</a>, <a href="{{ photo.licence_url }}" rel="license noopener noreferrer">{{ photo.licence }}</a></figcaption>
+</figure>
 <section class="login">
- <h1>{{ t('login_title') }}</h1>
+ <h1>{{ t('guest_title') if tab == 'guest' else t('login_title') }}</h1>
+ {% if guests_on %}
+ <nav class="modes" aria-label="{{ t('login_button') }}">
+  <a href="/app/login?next={{ next|urlencode }}" {% if tab == 'guest' %}aria-current="page"{% endif %}>{{ t('guest') }}</a>
+  <a href="/app/login?tab=reviewer&amp;next={{ next|urlencode }}" {% if tab == 'reviewer' %}aria-current="page"{% endif %}>{{ t('reviewer') }}</a>
+ </nav>
+ {% endif %}
+ {% if tab == 'guest' %}
+ <p class="lead">{{ t('guest_lead') }}</p>
+ <form method="post" action="/app/guest" class="login-form">
+  <input type="hidden" name="next" value="{{ next }}">
+  <button type="submit" class="btn primary wide">{{ t('guest_button') }}</button>
+ </form>
+ <p class="small muted login-note">{{ t('guest_note') }}</p>
+ {% else %}
  <p class="lead">{{ t('login_lead') }}</p>
  <form method="post" action="/app/login" class="login-form">
   <input type="hidden" name="next" value="{{ next }}">
@@ -16,5 +34,6 @@
   {% if error %}<p class="error" id="key-error" role="alert">{{ t(error) }}</p>{% endif %}
   <button type="submit" class="btn primary wide">{{ t('login_button') }}</button>
  </form>
+ {% endif %}
 </section>
 {% endblock %}
