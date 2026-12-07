@@ -9,7 +9,7 @@ import pytest
 from bs4 import BeautifulSoup
 
 from eri.web import views
-from eri.web.landing import CASES
+from eri.web.landing import CASES, PHOTOS
 from eri.wording import has_verdict_word
 from tests.test_web import _client, web  # noqa: F401  (web is a fixture)
 
@@ -132,3 +132,22 @@ def test_fonts_ship_with_their_licence():
     names = {p.name for p in (STATIC / "fonts").iterdir()}
     used = set(re.findall(r"fonts/([\w-]+\.woff2)", (STATIC / "fonts.css").read_text(encoding="utf-8")))
     assert used <= names and "OFL.txt" in names
+
+
+def test_photos_are_small_openly_licensed_and_credited(page):
+    links = {a["href"] for a in BeautifulSoup(page.text, "html.parser").select(".credits a")}
+    for slot, p in PHOTOS.items():
+        data = (STATIC / "img" / p["src"]).read_bytes()
+        assert len(data) < 200_000 and b"Exif" not in data[:4096], slot
+        assert p["credit"], slot
+        assert p["licence"].startswith("CC BY") and {p["source"], p["licence_url"]} <= links, slot
+    sent = json.loads(BeautifulSoup(page.text, "html.parser").body["data-photos"])
+    assert sent.keys() == PHOTOS.keys() and all(p["src"].startswith("/app/static/img/") for p in sent.values())
+
+
+def test_page_says_the_photo_stories_are_made_up(page):
+    assert "made-up samples, not the photos' real history" in _text(page)
+    assert "drawn by code" not in _text(page)
+    assert not BeautifulSoup(page.text, "html.parser").footer.find_all("a")          # credits are under Questions
+    js = (STATIC / "landing.js").read_text(encoding="utf-8")
+    assert "TEST SAMPLE · NOT REAL NEWS" in js and js.count("stampSample(") == 3      # defined; copies; story

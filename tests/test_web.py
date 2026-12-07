@@ -416,3 +416,16 @@ def test_both_dark_colour_lists_are_the_same(web):
     device = re.search(r':root:not\(\[data-theme="light"\]\) \{(.*?)\}', css, re.S).group(1).split()
     chosen = re.search(r':root\[data-theme="dark"\] \{(.*?)\}', css, re.S).group(1).split()
     assert device == chosen and "--paper:" in device
+
+
+def test_sign_in_from_before_the_cookie_covered_the_whole_site(web):
+    """That cookie was limited to /app, so /language never saw it: the menu did nothing and sign-out didn't work."""
+    mod, _ = web
+    c = _client(mod)
+    c.cookies.set("eri_session", mod.app.state.web_signer.issue("amina")[0], domain="testserver.local", path="/app")
+    if c.get("/app/check", follow_redirects=False).status_code == 303:      # asked to sign in again, once
+        c.post("/app/login", data={"key": "key-a"})
+    c.post("/language", data={"csrf": _csrf(c), "language": "pcm", "next": "/app/check"})
+    assert "Wetin you wan check?" in c.get("/app/check").text
+    c.post("/app/logout", data={"csrf": _csrf(c)})
+    assert c.get("/app/check", follow_redirects=False).status_code == 303

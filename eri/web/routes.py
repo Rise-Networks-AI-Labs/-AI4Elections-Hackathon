@@ -24,7 +24,7 @@ from eri.api import main as api
 
 from . import views
 from .i18n import LANGS, demo_strings, strings, translator
-from .landing import CASES
+from .landing import CASES, PHOTOS, demo_photos
 from .session import COOKIE, MAX_AGE, Session, Signer, csrf_ok
 
 log = logging.getLogger("eri.web")
@@ -144,7 +144,8 @@ def landing(request: Request):
     lang = _page_lang(request, s)
     return HTMLResponse(env.get_template("landing.html").render(
         t=translator(lang, landing=True), lang=lang, js=demo_strings(lang), csrf=s.csrf if s else "", here="/",
-        fonts=request.app.state.web_fonts, cases=CASES, note=views.NOTE))
+        fonts=request.app.state.web_fonts, cases=CASES, note=views.NOTE,
+        photos=demo_photos(), credits=[p for p in PHOTOS.values() if p["src"] and p["credit"]]))
 
 
 @landing_router.post("/language")

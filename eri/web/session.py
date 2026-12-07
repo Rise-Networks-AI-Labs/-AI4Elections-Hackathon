@@ -13,7 +13,7 @@ import secrets
 import time
 from dataclasses import dataclass
 
-COOKIE = "eri_session"
+COOKIE = "eri_signin"       # was eri_session, limited to /app: /language and / never saw it, so don't reuse that name
 MAX_AGE = 12 * 3600          # brief: sessions expire after 12 hours
 
 

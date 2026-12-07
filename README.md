@@ -221,7 +221,8 @@ The interface shares the landing page's look (Be Vietnam Pro, self-hosted under 
 indigo and highlighter yellow).
 
 The public landing page is at `/` (English or Pidgin). It explains the tool, links to sign-in and has a small demo:
-a simplified matcher that runs in the visitor's browser on six pictures drawn by code, with sample records.
+a simplified matcher that runs in the visitor's browser on six photos from Nigeria, with made-up captions, dates and
+records. The photos, crops and credits are listed in `eri/web/landing.py`; if one can't load, a drawn scene takes its place.
 It is not the matcher in `eri/matcher`, uploads nothing and reads nothing from the archive. Altered demo
 pictures are stamped TEST SAMPLE. The published cases on the page come from `docs/PROBLEM_STATEMENT.md`.
 
@@ -265,6 +266,9 @@ never redistributed. The organisers' synthetic data is CC BY 4.0 (AI4Elections H
 its claims are in `eri/claims/known_claims.csv` without their labels. The claim-matching embedding model,
 `sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2`, is Apache-2.0 and is downloaded, not
 redistributed.
+
+The landing page photos in `eri/web/static/img/` are not covered by the MIT licence. Each keeps its own licence, listed with
+its author and source in `eri/web/landing.py` and in the page's Questions section.
 
 AI assistance: parts of the code, research and documentation were produced with the help of Claude, an AI
 assistant made by Anthropic, under the team's direction. The team reviewed and tested all of it and takes
