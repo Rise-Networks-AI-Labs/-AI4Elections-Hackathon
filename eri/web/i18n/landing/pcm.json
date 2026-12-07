@@ -155,7 +155,8 @@
  "js_s6_name": "Three ballot boxes",
  "js_s6_found": "Ballot boxes wey dem arrange for table for voting.",
  "demo_on": "The demo dey use six photos from Nigeria.",
- "photos_by": "Photos:",
  "photos_cropped": "We crop dem and change the size.",
- "js_mix": "The demo dey use {photos} photos from Nigeria and {drawn} drawn pictures."
+ "js_mix": "The demo dey use {photos} photos from Nigeria and {drawn} drawn pictures.",
+ "q7": "Where the photos from come?",
+ "a7": "Na for Nigeria dem snap dem. The people wey share dem under open licence na:"
 }

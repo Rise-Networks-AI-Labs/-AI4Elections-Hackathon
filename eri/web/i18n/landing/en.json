@@ -155,7 +155,8 @@
  "js_s6_name": "Three ballot boxes",
  "js_s6_found": "Ballot boxes set out on a table for voting.",
  "demo_on": "The demo runs on six photos from Nigeria.",
- "photos_by": "Photos:",
  "photos_cropped": "Cropped and resized.",
- "js_mix": "The demo runs on {photos} photos from Nigeria and {drawn} drawn pictures."
+ "js_mix": "The demo runs on {photos} photos from Nigeria and {drawn} drawn pictures.",
+ "q7": "Where are the photos from?",
+ "a7": "They were taken in Nigeria and are shared under open licences by:"
 }

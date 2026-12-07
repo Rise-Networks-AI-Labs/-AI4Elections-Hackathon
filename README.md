@@ -268,7 +268,7 @@ its claims are in `eri/claims/known_claims.csv` without their labels. The claim-
 redistributed.
 
 The landing page photos in `eri/web/static/img/` are not covered by the MIT licence. Each keeps its own licence, listed with
-its author and source in `eri/web/landing.py` and in the page footer.
+its author and source in `eri/web/landing.py` and in the page's Questions section.
 
 AI assistance: parts of the code, research and documentation were produced with the help of Claude, an AI
 assistant made by Anthropic, under the team's direction. The team reviewed and tested all of it and takes

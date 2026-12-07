@@ -24,7 +24,7 @@ CASES = [
 # Demo photos, one per slot of SCENES in static/landing.js. The files are in static/img/ (under 200 KB each).
 #   src     "" keeps the drawn scene for that slot
 #   fx, fy  which part to keep when cropped to 640x420 (0 = left/top, 1 = right/bottom); zoom above 1 crops in further
-#   credit, licence, source, licence_url  shown in the footer
+#   credit, licence, source, licence_url  shown under Questions
 # Only photos we took, have written permission for, or that are CC BY / CC BY-SA. Never from data/, never from a
 # news agency; no party logos, candidates or voter registers. An empty credit must be filled in before publishing.
 _COMMONS = "https://commons.wikimedia.org/wiki/File:"

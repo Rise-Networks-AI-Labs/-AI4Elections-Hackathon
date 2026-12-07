@@ -220,8 +220,7 @@ html:not(.js) .needs-js{display:none}
 footer{padding:32px 0 40px;color:var(--mut);font-size:14px}
 footer .wrap{display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px 32px}
 footer .note{color:var(--ink);font-weight:600}
-footer .credits{flex-basis:100%}
-footer .credits a{color:inherit;text-decoration:underline}
+.credits a{color:inherit;text-decoration:underline}
 footer b{color:var(--ink);font-size:18px;margin-right:8px}
 /* scroll-linked reveal, where the browser supports it */
 @supports (animation-timeline:view()){@media (prefers-reduced-motion:no-preference){
@@ -271,3 +270,6 @@ footer b{color:var(--ink);font-size:18px;margin-right:8px}
  .t-chat .bb,.t-chat .typing{opacity:1;transform:none}
  .t-chat .typing{display:none}
 }
+/* no scrollbar strip, so coloured sections reach both edges; wheel, touch and keys still scroll */
+html{scrollbar-width:none}
+html::-webkit-scrollbar{display:none}

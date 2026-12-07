@@ -206,6 +206,10 @@
    <details><summary>{{ t('q4') }}</summary><p>{{ t('a4') }}</p></details>
    <details><summary>{{ t('q5') }}</summary><p>{{ t('a5') }} <span id="faqPhotos">{{ t('demo_on') }}</span></p></details>
    <details><summary>{{ t('q6') }}</summary><p>{{ t('a6') }}</p></details>
+   {% if credits %}
+   <details><summary>{{ t('q7') }}</summary><p class="credits">{{ t('a7') }}
+    {% for p in credits %}<a href="{{ p.source }}" rel="noopener">{{ p.credit }}</a> (<a href="{{ p.licence_url }}" rel="license noopener">{{ p.licence }}</a>){{ '; ' if not loop.last else '. ' }}{% endfor %}{{ t('photos_cropped') }}</p></details>
+   {% endif %}
   </div>
  </div>
 </section>
@@ -228,10 +232,6 @@
   <span><b>Ẹ̀rí</b>{{ t('yoruba_for') }}</span>
   <span class="note">{{ note }}</span>
   <span>{{ t('footer') }} {{ t('footer_pictures') }}</span>
-  {% if credits %}
-  <span class="credits">{{ t('photos_by') }}
-   {% for p in credits %}<a href="{{ p.source }}" rel="noopener">{{ p.credit }}</a> (<a href="{{ p.licence_url }}" rel="license noopener">{{ p.licence }}</a>){{ '; ' if not loop.last else '. ' }}{% endfor %}{{ t('photos_cropped') }}</span>
-  {% endif %}
  </div>
 </footer>
 </body>

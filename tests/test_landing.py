@@ -135,7 +135,7 @@ def test_fonts_ship_with_their_licence():
 
 
 def test_photos_are_small_openly_licensed_and_credited(page):
-    links = {a["href"] for a in BeautifulSoup(page.text, "html.parser").select("footer .credits a")}
+    links = {a["href"] for a in BeautifulSoup(page.text, "html.parser").select(".credits a")}
     for slot, p in PHOTOS.items():
         data = (STATIC / "img" / p["src"]).read_bytes()
         assert len(data) < 200_000 and b"Exif" not in data[:4096], slot
@@ -148,5 +148,6 @@ def test_photos_are_small_openly_licensed_and_credited(page):
 def test_page_says_the_photo_stories_are_made_up(page):
     assert "made-up samples, not the photos' real history" in _text(page)
     assert "drawn by code" not in _text(page)
+    assert not BeautifulSoup(page.text, "html.parser").footer.find_all("a")          # credits are under Questions
     js = (STATIC / "landing.js").read_text(encoding="utf-8")
     assert "TEST SAMPLE · NOT REAL NEWS" in js and js.count("stampSample(") == 3      # defined; copies; story
