@@ -28,6 +28,10 @@ especially in election-day situation rooms.
 **Intended task:** given a suspicious election image (later a video), show where similar media appeared before,
 with the source link, date and a side-by-side view, so a trained person can judge it faster.
 
+**Accepted images:** JPEG, PNG and WebP up to 15 MB; at most 64 megapixels for JPEG and 25 for PNG and WebP. JPEGs
+over 16 megapixels are opened at half size to save memory. Every image is then reduced to at most 800 px on its longest
+side before matching.
+
 **Out-of-scope uses (not supported):**
 
 - Declaring that an item is true, false, fake or genuine.
