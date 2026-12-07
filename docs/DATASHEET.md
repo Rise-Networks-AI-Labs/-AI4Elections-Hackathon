@@ -100,3 +100,16 @@ CC BY 4.0.
 - *Personal data:* none. No real people, parties, polling units or events.
 - *Split:* families and unseen claims are split 50/50 with seed 0 (`eval/run_claims_eval.py`); thresholds come
   from the tuning half only.
+
+## Sample archive (`eri/demo`)
+
+- *Why:* lets anyone run the tool without the fact-check archive, which is not distributed.
+- *What:* 24 photos of Nigeria (13 taken on election days in 2011 and 2023: voting, polling places and
+  streets) and 1 photo kept out of the archive to test "not found". `archive.csv` and `not_in_archive.csv` hold
+  the author, licence, Commons page and upload date of each. `published` is the upload date on Commons.
+- *How:* chosen by hand with Claude (AI assistant) on 7 Dec 2026. Left out: voter registers, party logos and
+  campaign material, and close-up faces as the subject. Titles and descriptions were written for this archive.
+- *People:* crowds and some recognisable faces in public places. No identification is done.
+- *Licences:* CC BY 2.0 and 4.0, CC BY-SA 3.0 and 4.0, CC0. Resized to at most 1,000 pixels.
+- *Photos to try:* four altered copies stamped TEST SAMPLE, made on the user's machine by `python -m eri.demo`.
+- *Not for evaluation:* no reported result uses it.

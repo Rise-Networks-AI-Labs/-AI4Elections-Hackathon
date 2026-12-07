@@ -144,6 +144,16 @@ class Archive:
         self._write_thumbnail(item_id, img)
         return item_id
 
+    # ---------- sample archives ----------
+    def mark_sample(self) -> None:
+        """Record that this archive holds only the openly licensed sample photos (eri.demo)."""
+        self.db.execute("INSERT OR REPLACE INTO meta VALUES ('sample', '1')")
+        self.db.commit()
+
+    @property
+    def is_sample(self) -> bool:
+        return self.db.execute("SELECT 1 FROM meta WHERE key='sample' AND value='1'").fetchone() is not None
+
     # ---------- thumbnails ----------
     def thumbnail_path(self, item_id: int) -> Path:
         return self.root / "thumbs" / f"{item_id}.jpg"

@@ -128,5 +128,6 @@
  "cam_busy": "The camera no gree start. Close other apps wey dey use am and try again, or choose photo.",
  "cam_insecure": "This browser dey open camera only for secure (https) address. Choose photo.",
  "theme_light": "Change to light mode",
- "theme_dark": "Change to dark mode"
+ "theme_dark": "Change to dark mode",
+ "open_photo": "Open the photo page"
 }

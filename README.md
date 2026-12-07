@@ -58,6 +58,23 @@ same photo reused in a later fact-check, so they are correct matches and were re
 174 negatives the false strong rate is 0.6% (1 of 174, 95% CI 0.1–3.2%) and the false match rate is 2.3%
 (4 of 174, 0.9–5.8%). The sample is small, so every figure here could be several points off.
 
+## Quick start: try it on a sample archive
+
+The team's fact-check archive is private, because its images belong to the outlets. To try Ẹ̀rí without it
+(Python 3.11 or later):
+
+```bash
+python3 -m venv .venv && source .venv/bin/activate      # Windows: .venv\Scripts\activate
+pip install -r requirements.txt
+python -m eri.demo serve
+```
+
+It builds an archive of 24 openly licensed photos of Nigeria from Wikimedia Commons in `data/demo`, starts the app
+and prints an address, a reviewer key for that run and a folder of four photos to check: cropped, flipped, a
+screenshot, and one that is not in the archive. Each result shows the photo's real photographer, page and the date
+it was uploaded to Commons. The results in this README were measured on the private archive, not on this sample.
+Captions are compared by wording only until you run `python -m eri.claims download`.
+
 ## Setup
 
 ```bash
@@ -261,14 +278,14 @@ of the review screen load about 22 KB of CSS, about 10 KB of scripts and up to f
 
 ## Licence and acknowledgements
 
-Code: MIT, see [LICENSE](LICENSE). Documentation: CC BY 4.0. Archive images belong to their publishers and are
-never redistributed. The organisers' synthetic data is CC BY 4.0 (AI4Elections Hackathon 2026, Rise Networks);
+Code: MIT, see [LICENSE](LICENSE). Documentation: CC BY 4.0. Images in the fact-check
+archive belong to their publishers and are never redistributed. The organisers' synthetic data is CC BY 4.0 (AI4Elections Hackathon 2026, Rise Networks);
 its claims are in `eri/claims/known_claims.csv` without their labels. The claim-matching embedding model,
 `sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2`, is Apache-2.0 and is downloaded, not
 redistributed.
 
-The landing page photos in `eri/web/static/img/` are not covered by the MIT licence. Each keeps its own licence, listed with
-its author and source in `eri/web/landing.py` and in the page's Questions section.
+The landing page photos in `eri/web/static/img/` and the sample archive's in `eri/demo/photos/` are not covered by the MIT licence. Each keeps its own licence, listed with
+its author and source in `eri/web/landing.py` (and the page's Questions section) or `eri/demo/*.csv`. All were resized and some cropped.
 
 AI assistance: parts of the code, research and documentation were produced with the help of Claude, an AI
 assistant made by Anthropic, under the team's direction. The team reviewed and tested all of it and takes

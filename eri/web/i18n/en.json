@@ -128,5 +128,6 @@
  "cam_busy": "The camera couldn't start. Close other apps that use it and try again, or choose a photo instead.",
  "cam_insecure": "This browser only opens the camera on a secure (https) address. Choose a photo instead.",
  "theme_light": "Switch to light mode",
- "theme_dark": "Switch to dark mode"
+ "theme_dark": "Switch to dark mode",
+ "open_photo": "Open the photo's page"
 }
