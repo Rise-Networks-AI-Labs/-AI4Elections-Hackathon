@@ -63,7 +63,11 @@ Tick items here as they land, in the same pull request as the work.
 - [x] Web review screen (`/app`) and landing page (`/`)
 - [x] Guest access on the sample archive (no key needed)
 - [x] Limits for public use, and `render.yaml`
-- [ ] Live site deployed and tested on a phone: `[fill in: address]`
+- [x] Live site deployed: <https://eri-topx.onrender.com> (tested as a guest on 7 Dec in a test browser, phone and desktop sizes)
+- [ ] Live site tested on a real phone
+- [x] README in the organisers' template, with the live address; details moved to `docs/GUIDE.md`
+- [ ] Demo video link added to the README
+- [ ] WCAG 2.2 AA check of the review screen (contrast, keyboard, screen reader), or leave it stated as not done
 - [ ] Pidgin screen strings (`eri/web/i18n/pcm.json`) and landing page (`eri/web/i18n/landing/pcm.json`) reviewed by a native speaker
 - [x] Landing photos openly licensed and credited (`eri/web/landing.py`, page's Questions section)
 - [ ] Take photo tested with a real laptop and phone camera

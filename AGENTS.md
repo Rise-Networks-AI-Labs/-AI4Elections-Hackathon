@@ -145,8 +145,9 @@ eval/
   claims/         claim families, variants (en, pcm, mixed), unseen claims; make_typos.py
 tests/            pytest; synthetic.py makes test scenes with a shared fake logo
 data/             GITIGNORED: archive/, images/, uploads/, negatives/
-docs/             MODEL_CARD, SAFETY_AND_LIMITATIONS, DATASHEET, PROBLEM_STATEMENT,
-                  EVALUATION_REPORT, SUBMISSION_CHECKLIST (.md, organisers' templates)
+docs/             GUIDE (collector, API, bot, review screen in detail), MODEL_CARD,
+                  SAFETY_AND_LIMITATIONS, DATASHEET, PROBLEM_STATEMENT, EVALUATION_REPORT,
+                  SUBMISSION_CHECKLIST (.md, organisers' templates)
 ```
 
 ### Matching pipeline (model card A3). Keep it in sync with the card.
