@@ -20,7 +20,7 @@
   <nav class="nav" aria-label="Main">
    <a href="/app/check" {% if path.startswith('/app/check') %}aria-current="page"{% endif %}>{{ t('nav_check') }}</a>
    <a href="/app/reports" {% if path.startswith('/app/reports') %}aria-current="page"{% endif %}>{{ t('nav_reports') }}</a>
-   <a href="/app/account" class="who" {% if path.startswith('/app/account') %}aria-current="page"{% endif %}>{{ me }}</a>
+   <a href="/app/account" class="who" {% if path.startswith('/app/account') %}aria-current="page"{% endif %}>{{ t('guest') if is_guest else me }}</a>
   </nav>
   {% endif %}
   {% if me and path == '/app/check' %}{% include "_theme.html" %}{% endif %}

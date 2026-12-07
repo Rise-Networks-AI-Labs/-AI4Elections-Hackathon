@@ -26,10 +26,12 @@ def main(argv: list[str] | None = None) -> None:
     # Set before the app is imported. The environment wins over .env, so the team's archive and keys stay out of it.
     key = secrets.token_urlsafe(12)
     os.environ.update(ERI_ARCHIVE=str(a.out / "archive"), ERI_UPLOADS=str(a.out / "uploads"),
-                      ERI_REVIEWER_KEYS=f"demo:{key}", ERI_SESSION_SECRET=secrets.token_urlsafe(32))
+                      ERI_REVIEWER_KEYS=f"demo:{key}", ERI_GUESTS="1",
+                      ERI_SESSION_SECRET=secrets.token_urlsafe(32))
     import uvicorn
 
-    print(f"\n  Open         http://127.0.0.1:{a.port}/app\n  Reviewer key {key}   (for this run only)\n"
+    print(f"\n  Open         http://127.0.0.1:{a.port}/app and press Continue as guest\n"
+          f"  Reviewer key {key}   (optional, for this run only)\n"
           f"  Photos       {(a.out / 'try').resolve()}\n  Stop         Ctrl+C\n", flush=True)
     uvicorn.run("eri.api.main:app", host="127.0.0.1", port=a.port, log_level="warning")
 

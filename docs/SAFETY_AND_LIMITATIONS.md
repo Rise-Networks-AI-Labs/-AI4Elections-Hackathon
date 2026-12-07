@@ -30,7 +30,7 @@
 | False negative: missed match read as proof of newness | Public, fact-checkers | Medium | Medium | "Not found in archive of N items" wording; reviewer guidance | Medium |
 | Bias against a language or group | Speakers of Nigerian languages; regions with few fact-checks | Medium | Medium | Claim matching reported per language (English, Pidgin, mixed) with intervals; `not_found` when unsure; Hausa, Yoruba and Igbo not claimed; image results per election | Medium |
 | Privacy breach or re-identification | People shown in election photos | Low | High | No face recognition; uploads deleted after 24 hours; archive keeps fingerprints and links | Low |
-| Misuse by bad actors: discrediting real incidents, attacking opponents | Public, institutions | Medium | High | Access limited to verified fact-checkers; nonpartisan design; audit log; rate limits (**planned, not built**) | Medium |
+| Misuse by bad actors: discrediting real incidents, attacking opponents | Public, institutions | Medium | High | The fact-check archive is limited to verified fact-checkers; guests get a sample archive only, enforced in code; nonpartisan design; audit log; rate limits (**planned, not built**) | Medium |
 | Adversarial manipulation: edits made to defeat matching (collage, heavy crop, overlays, AI regeneration) | Public | Medium | Medium | Mirror search, crop-robust local features, `possible` band; listed openly as a limitation | Medium |
 | Archive poisoning by wrong confirmations | Fact-checkers, public | Low | High | Reviewer identity logged; second review for contested items (**planned, not built**); decisions reversible | Medium |
 | Over-reliance on the tool (automation bias) | Public | Medium | Medium | Every report says "This tool reports evidence. A person decides."; top 5 candidates shown, not only the best | Medium |
@@ -41,7 +41,7 @@
 
 ## 3. Privacy and data protection
 
-- **Personal data collected:** none from users. Bot and web users are not profiled; no phone numbers stored.
+- **Personal data collected:** none as fields. Guests have a random name, no account. Photos and texts people send can contain personal data; guests are asked not to send private photos, only the sender can see them, and they are deleted after 24 hours or when a guest signs out. Bot and web users are not profiled; no phone numbers stored.
   The only stored preference is the reply language (English or Pidgin), kept against the reviewer name in the
   API database (`reviewer_settings`), never against a Telegram account.
   Uploaded media may show people; it is deleted after 24 hours unless a reviewer saves it (`eri/retention.py`).

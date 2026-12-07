@@ -129,5 +129,21 @@
  "cam_insecure": "This browser dey open camera only for secure (https) address. Choose photo.",
  "theme_light": "Change to light mode",
  "theme_dark": "Change to dark mode",
- "open_photo": "Open the photo page"
+ "open_photo": "Open the photo page",
+ "guest": "Guest",
+ "reviewer": "Reviewer",
+ "guest_title": "Try Ẹ̀rí",
+ "guest_lead": "You no need account. Check photo or caption for sample archive of photos of Nigeria wey get open licence.",
+ "guest_button": "Continue as guest",
+ "guest_note": "Na only you fit see your checks. We go delete dem after 24 hours, or when you sign out. No send private photos.",
+ "login_photo_alt": "Voters for long queue",
+ "photo_by": "Photo: {who}",
+ "guest_account": "You dey use Ẹ̀rí as guest. If you sign out, we go delete your checks.",
+ "guest_reports_lead": "Your checks, the new ones first. Na only you fit see dem, and we go delete dem after 24 hours.",
+ "practice_note": "This one na practice for the sample archive: we no go add anything.",
+ "samples_title": "You no get photo? Try one of these",
+ "sample_cropped": "Dem crop am",
+ "sample_flipped": "Dem flip am",
+ "sample_screenshot": "Screenshot",
+ "sample_not_in_archive": "E no dey the archive"
 }

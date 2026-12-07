@@ -70,7 +70,7 @@ python -m eri.demo serve
 ```
 
 It builds an archive of 24 openly licensed photos of Nigeria from Wikimedia Commons in `data/demo`, starts the app
-and prints an address, a reviewer key for that run and a folder of four photos to check: cropped, flipped, a
+and prints an address. Open it and press **Continue as guest**. It also prints a one-time reviewer key and a folder of four photos to check: cropped, flipped, a
 screenshot, and one that is not in the archive. Each result shows the photo's real photographer, page and the date
 it was uploaded to Commons. The results in this README were measured on the private archive, not on this sample.
 Captions are compared by wording only until you run `python -m eri.claims download`.
@@ -218,6 +218,13 @@ The web review screen is served by the API at `/app` (spec: `docs/FRONTEND_BRIEF
 1. Set `ERI_SESSION_SECRET` in `.env` to a long random string (`python -c "import secrets; print(secrets.token_urlsafe(32))"`).
 2. Start the API: `uvicorn eri.api.main:app`, then open <http://127.0.0.1:8000/app>.
 3. Sign in with a reviewer key from `ERI_REVIEWER_KEYS`.
+
+**Guest access** lets anyone try the tool without a key. It needs `ERI_GUESTS=1` *and* the sample archive
+(`python -m eri.demo`); on any other archive it stays off. A guest is a random name in the session cookie: no
+account, email or profile. Guests see only their own checks and nobody else sees theirs, reviewers included.
+Decisions on the sample archive are practice: nothing is added to it. A guest's photos, texts and reports are
+deleted after 24 hours, or at once when they sign out. There are no rate limits yet, so don't put it on the public
+internet.
 
 | Page | What it does |
 |---|---|

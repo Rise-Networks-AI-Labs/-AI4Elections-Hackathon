@@ -84,6 +84,7 @@
   <h2 id="dec-h">{{ t('decide_title') }}</h2>
   {% if r.decision.status != 'unconfirmed' %}
    <p class="decided decided-{{ r.decision.status }}">{{ r.decision.text }}</p>
+   {% if practice %}<p class="muted">{{ t('practice_note') }}</p>{% endif %}
    {% if r.decision.added_item_id %}<p class="muted">{{ t('decided_added', id=r.decision.added_item_id) }}</p>{% endif %}
   {% elif r.is_owner %}
    <p class="muted">{{ t('decide_help_claim') if r.kind == 'claim' else t('decide_help') }}</p>
@@ -101,7 +102,7 @@
      <button type="submit" class="btn quiet">{{ t('reject_all') }}</button>
     </form>
    </div>
-   <p class="small muted">{{ t('decide_logged') }}</p>
+   <p class="small muted">{{ t('practice_note') if practice else t('decide_logged') }}</p>
   {% else %}
    <p class="muted">{{ t('decide_only', who=r.submitter) }}</p>
   {% endif %}

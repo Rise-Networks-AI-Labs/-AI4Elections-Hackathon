@@ -61,6 +61,7 @@ Tick items here as they land, in the same pull request as the work.
       in `EVALUATION_REPORT.md` section 8
 - [x] Confirmed items added to the archive (learn loop), logged as `archive_add`
 - [x] Web review screen (`/app`) and landing page (`/`)
+- [x] Guest access on the sample archive (no key needed)
 - [ ] Pidgin screen strings (`eri/web/i18n/pcm.json`) and landing page (`eri/web/i18n/landing/pcm.json`) reviewed by a native speaker
 - [x] Landing photos openly licensed and credited (`eri/web/landing.py`, page's Questions section)
 - [ ] Take photo tested with a real laptop and phone camera

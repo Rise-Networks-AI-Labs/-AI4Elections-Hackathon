@@ -28,6 +28,7 @@ def web(tmp_path, monkeypatch):
     monkeypatch.setenv("ERI_UPLOADS", str(tmp_path / "uploads"))
     monkeypatch.setenv("ERI_REVIEWER_KEYS", "amina:key-a,bayo:key-b")
     monkeypatch.setenv("ERI_SESSION_SECRET", "test-secret")
+    monkeypatch.setenv("ERI_GUESTS", "")            # whatever .env says
     import eri.api.main as mod
     mod = importlib.reload(mod)
     return mod, images

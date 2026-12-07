@@ -15,7 +15,8 @@ from the official copy. **It gives evidence. Humans give the verdict.**
 - Team: Mustopha Hammed (lead), EL Mustapha Abimbola (GitHub: Jacobi100).
 - Primary users: fact-checkers at FactCheckHub (ICIR), Dubawa, CDD and the Nigerian
   Fact-Checkers' Coalition, especially in election-day situation rooms. Later: newsroom
-  verification desks. The public is **not** a direct user.
+  verification desks. The public is **not** a direct user of the fact-check
+  archive; anyone may try the tool as a guest, on the sample archive only (team decision, 7 Dec 2026).
 - Licence: code MIT (`LICENSE`); documentation CC BY 4.0.
 
 The governing documents are the Markdown files in `docs/`, written in the organisers' templates:
@@ -76,7 +77,8 @@ Breaking any of these is a bug, whatever the task asked. Agents must refuse and 
 3. **Every report** includes archive size, archive last-updated date, top 5 candidates, and the
    note `This tool reports evidence. A person decides.`
 4. **Human in the loop.** The tool never takes a consequential action by itself: no auto-posting,
-   reporting, takedowns or archive additions without a named reviewer. Every confirm/reject and
+   reporting, takedowns or archive additions without a named reviewer. The sample archive never grows: decisions
+   on it are practice, and guests' are deleted with their checks after 24 hours. Every confirm/reject and
    archive addition is written to `audit_log` with the reviewer's name.
 5. **No live electoral systems.** Do **not** call, scrape or test INEC IReV or any INEC
    production system. The EC8A comparator works only against the organisers' synthetic pack
@@ -128,9 +130,11 @@ eri/
     http.py       polite client: robots.txt + Crawl-delay, 2-3 s pause, retries, INEC/IReV hard block
     sources.py    one adapter per outlet (WordPress REST API), body + featured images, election filter
     collector.py  download, size/duplicate skips, resumable state, manifest append
+  db.py           one SQLite connection per thread; never share one between threads
+  guests.py       guest access: who is a guest, who may see which report; needs ERI_GUESTS=1 and a sample archive
   demo/           sample archive for anyone to try: 24 openly licensed photos (photos/, archive.csv) and four
                   stamped photos to check; marks its archive as a sample (Archive.is_sample)
-  retention.py    24h upload deletion (run hourly)
+  retention.py    24h deletion of uploads and of guests' reports (run hourly; by itself when guests are on)
   cli.py          build / query / thumbs (backfill)
 eval/
   degrade.py      the 8 synthetic degradations (+ TEST SAMPLE stamp)
@@ -187,7 +191,7 @@ python -m eri.collect --outlets cdd,icir,roundcheck,dubawa --since 2019-01-01 --
     --max-articles 150 --out data/negatives_src      # negatives: fact-checks from before the archive window
 python -m eval.run_eval --archive data/archive --images data/images \
     --negatives data/negatives_src/images --sample 30
-python -m eri.demo serve                    # sample archive in data/demo, one-time key; no .env needed
+python -m eri.demo serve                    # sample archive in data/demo, guest access, one-time key; no .env needed
 uvicorn eri.api.main:app --reload           # needs ERI_REVIEWER_KEYS in .env
 python -m eri.bot                           # needs TELEGRAM_BOT_TOKEN, ERI_BOT_USERS; API running
 python -m eri.retention                     # schedule hourly

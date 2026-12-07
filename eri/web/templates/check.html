@@ -44,6 +44,20 @@
    <div class="skel-row"><div class="skel"></div><div class="skel"></div></div>
   </div>
  </form>
+ {% if samples %}
+ <section class="samples" aria-labelledby="samples-h">
+  <h2 id="samples-h">{{ t('samples_title') }}</h2>
+  <ul>
+   {% for name in samples %}
+   <li><form method="post" action="/app/check/sample" data-searching>
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="sample" value="{{ name }}">
+    <button type="submit"><img src="/app/media/try/{{ name }}" alt="" loading="lazy"><span>{{ t('sample_' ~ name|replace('-', '_')) }}</span></button>
+   </form></li>
+   {% endfor %}
+  </ul>
+ </section>
+ {% endif %}
  <dialog class="cam" data-cam aria-label="{{ t('cam_view') }}">
   <video data-cam-video autoplay muted playsinline aria-label="{{ t('cam_view') }}"></video>
   <div class="cam-bar">

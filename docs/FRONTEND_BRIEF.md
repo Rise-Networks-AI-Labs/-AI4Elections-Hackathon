@@ -253,6 +253,8 @@ Where the build differs from this brief, on purpose:
   and 10 and to claim only what is built (no video, no EC8A, no embeddings for images). Its demo is browser only.
 - **Candidates:** "View" reloads the report with `?c=N`, so it works without JavaScript. Only strong and possible
   candidates open. A not_found report has nothing to decide and is left out of "Needs a decision".
+- **Sign-in** has a photo and, when guest access is on, Guest and Reviewer tabs (links, so they work without
+  JavaScript). On the sample archive the Check page offers four ready-made photos.
 - **Light/dark button** on the Check page only; the choice (`eri_theme` cookie) applies to every `/app` page.
 - **Account** is its own page (name, sign out) instead of a menu, so it works without JavaScript and is
   the third tab on phones.

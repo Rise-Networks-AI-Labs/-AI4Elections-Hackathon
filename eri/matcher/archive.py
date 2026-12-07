@@ -24,6 +24,8 @@ from pathlib import Path
 import cv2
 import numpy as np
 
+from eri.db import ThreadDB
+
 from .features import load_image, normalise, orb_features
 from .hashing import dhash, phash
 
@@ -77,8 +79,7 @@ class Archive:
         self.root = Path(root)
         (self.root / "features").mkdir(parents=True, exist_ok=True)
         (self.root / "thumbs").mkdir(exist_ok=True)
-        self.db = sqlite3.connect(self.root / "archive.db", check_same_thread=False)
-        self.db.row_factory = sqlite3.Row
+        self.db = ThreadDB(self.root / "archive.db", row_factory=sqlite3.Row)
         self.db.executescript(SCHEMA)
         self._items: list[Item] | None = None
         self._feat_cache: dict[int, tuple[np.ndarray, np.ndarray]] = {}
@@ -121,14 +122,19 @@ class Archive:
         """Add one item later (e.g. a reviewer-confirmed upload). Uses the stored boilerplate bank."""
         img = normalise(img)
         pts, des = orb_features(img)
-        item_id = self._insert({**meta, "file": meta.get("file", "")}, img, pts, des,
-                               status=status, reviewer=reviewer)
+        try:
+            item_id = self._insert({**meta, "file": meta.get("file", "")}, img, pts, des,
+                                   status=status, reviewer=reviewer)
+        except Exception:
+            self.db.rollback()           # an open write would lock the database for the other threads
+            raise
         self.db.execute("INSERT OR REPLACE INTO meta VALUES ('updated_at', ?)", (_now(),))
         self.db.commit()
         self._items, self._index = None, None
         return item_id
 
     def _insert(self, row, img, pts, des, status="unconfirmed", reviewer=None) -> int:
+        self.db.execute("DELETE FROM meta WHERE key='sample'")
         keep = self._not_boilerplate(des)
         pts, des = pts[keep], des[keep]
         h, w = img.shape[:2]
@@ -146,7 +152,8 @@ class Archive:
 
     # ---------- sample archives ----------
     def mark_sample(self) -> None:
-        """Record that this archive holds only the openly licensed sample photos (eri.demo)."""
+        """Record that this archive holds only the openly licensed sample photos (eri.demo). Adding anything else
+        later removes the mark, and with it guest access."""
         self.db.execute("INSERT OR REPLACE INTO meta VALUES ('sample', '1')")
         self.db.commit()
 

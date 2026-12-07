@@ -20,7 +20,10 @@ from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse, Resp
 from fastapi.staticfiles import StaticFiles
 from jinja2 import Environment, FileSystemLoader, select_autoescape
 
+from eri import guests
 from eri.api import main as api
+from eri.demo import TRY
+from eri.retention import forget_guest
 
 from . import views
 from .i18n import LANGS, demo_strings, strings, translator
@@ -76,9 +79,11 @@ def install(app: FastAPI) -> None:
 
 def _session(request: Request) -> Session | None:
     s = request.app.state.web_signer.read(request.cookies.get(COOKIE))
-    if s is None or s.reviewer not in set(api._KEYS.values()):   # a removed key ends the session
+    if s is None:
         return None
-    return s
+    if guests.is_guest(s.reviewer):
+        return s if api.guests_on() else None
+    return s if s.reviewer in set(api._KEYS.values()) else None      # a removed key ends the session
 
 
 def _lang(who: str) -> str:
@@ -87,8 +92,9 @@ def _lang(who: str) -> str:
 
 
 def _page_lang(request: Request, session: Session | None) -> str:
-    """The reviewer's saved language; for a visitor, the one chosen in this browser; else English."""
-    lang = _lang(session.reviewer) if session else request.cookies.get(LANG_COOKIE)
+    """The reviewer's saved language; for a visitor or guest, the one chosen in this browser; else English."""
+    saved = session and not guests.is_guest(session.reviewer)
+    lang = _lang(session.reviewer) if saved else request.cookies.get(LANG_COOKIE)
     return lang if lang in LANGS else "en"
 
 
@@ -112,7 +118,8 @@ def _page(request: Request, name: str, session: Session | None, status: int = 20
     html = env.get_template(name).render(
         t=translator(lang), lang=lang, me=session.reviewer if session else None,
         csrf=session.csrf if session else "", fonts=request.app.state.web_fonts,
-        path=request.url.path, here=_here(request),
+        path=request.url.path, here=_here(request), is_guest=guests.is_guest(session.reviewer if session else None),
+        guests_on=api.guests_on(), practice=api.archive.is_sample,
         theme=theme if theme in THEMES else "", **ctx)
     return HTMLResponse(html, status_code=status)
 
@@ -130,8 +137,7 @@ def _redirect(url: str) -> RedirectResponse:
     return RedirectResponse(url, status_code=303)
 
 
-def _own_recent(who: str, n: int = 3) -> list[dict]:
-    t = translator(_lang(who))
+def _own_recent(who: str, t, n: int = 3) -> list[dict]:
     return [views.list_row(rid, sub, at, rep, t) for rid, sub, at, rep in islice(api._reports_for_web(who), n)]
 
 
@@ -144,6 +150,7 @@ def landing(request: Request):
     lang = _page_lang(request, s)
     return HTMLResponse(env.get_template("landing.html").render(
         t=translator(lang, landing=True), lang=lang, js=demo_strings(lang), csrf=s.csrf if s else "", here="/",
+        guests_on=api.guests_on(),
         fonts=request.app.state.web_fonts, cases=CASES, note=views.NOTE,
         photos=demo_photos(), credits=[p for p in PHOTOS.values() if p["src"] and p["credit"]]))
 
@@ -155,7 +162,7 @@ def choose_language(request: Request, language: str = Form(""), next: str = Form
     s = _session(request)
     if language not in LANGS or (s and not csrf_ok(s, csrf)):
         return resp
-    if s:
+    if s and not guests.is_guest(s.reviewer):      # a guest's choice stays in the cookie
         api.set_language(s.reviewer, language)
     _remember_lang(request, resp, language)
     return resp
@@ -170,21 +177,41 @@ def home(request: Request):
 
 
 @router.get("/login", response_class=HTMLResponse)
-def login_page(request: Request, next: str = "", e: str = ""):
+def login_page(request: Request, next: str = "", e: str = "", tab: str = ""):
     if _session(request):
         return _redirect(_safe_next(next))
-    return _page(request, "login.html", None, next=_safe_next(next), error=e)
+    return _login_page(request, next, "guest" if api.guests_on() and tab != "reviewer" else "reviewer", e)
+
+
+def _login_page(request: Request, nxt: str, tab: str, error: str = "", status: int = 200) -> HTMLResponse:
+    return _page(request, "login.html", None, status=status, next=_safe_next(nxt), tab=tab, error=error,
+                 photo=PHOTOS["S-01"])
+
+
+@router.post("/guest")
+def continue_as_guest(request: Request, next: str = Form("")):
+    """Start a guest session: a random name in the signed cookie, nothing stored."""
+    if not api.guests_on():
+        return _redirect("/app/login")
+    resp = _redirect(_safe_next(next))
+    if not _session(request):
+        _sign_in(request, resp, guests.new_name())
+    return resp
+
+
+def _sign_in(request: Request, resp: Response, who: str) -> None:
+    cookie, _ = request.app.state.web_signer.issue(who)
+    resp.set_cookie(COOKIE, cookie, max_age=MAX_AGE, httponly=True, samesite="strict",
+                    secure=request.url.scheme == "https", path="/")      # "/" so the landing page knows the language
 
 
 @router.post("/login")
 def login(request: Request, key: str = Form(""), next: str = Form("")):
     who = api._KEYS.get(key.strip())
     if not who:
-        return _page(request, "login.html", None, status=401, next=_safe_next(next), error="login_error")
-    cookie, _ = request.app.state.web_signer.issue(who)
+        return _login_page(request, next, "reviewer", "login_error", 401)
     resp = _redirect(_safe_next(next))
-    resp.set_cookie(COOKIE, cookie, max_age=MAX_AGE, httponly=True, samesite="strict",
-                    secure=request.url.scheme == "https", path="/")      # "/" so the landing page knows the language
+    _sign_in(request, resp, who)
     chosen, saved = request.cookies.get(LANG_COOKIE), api.saved_language(who)
     if saved is None and chosen in LANGS:
         api.set_language(who, chosen)      # first choice, made before signing in
@@ -198,6 +225,8 @@ def logout(request: Request, csrf: str = Form("")):
     s = _session(request)
     if s and not csrf_ok(s, csrf):
         raise HTTPException(403, "Bad CSRF token")
+    if s and guests.is_guest(s.reviewer):
+        forget_guest(s.reviewer, Path(api.ARCHIVE_DIR) / "archive.db", api.UPLOADS)
     resp = _redirect("/app/login")
     resp.delete_cookie(COOKIE, path="/")
     return resp
@@ -211,7 +240,8 @@ def check_page(request: Request, mode: str = "photo", e: str = ""):
     if not s:
         return _to_login(request)
     return _page(request, "check.html", s, mode="text" if mode == "text" else "photo", error=e,
-                 recent=_own_recent(s.reviewer))
+                 recent=_own_recent(s.reviewer, translator(_page_lang(request, s))),
+                 samples=list(TRY) if api.archive.is_sample else [])
 
 
 @router.post("/check/photo")
@@ -224,6 +254,32 @@ async def check_photo(request: Request, file: UploadFile | None = File(None), cs
     raw = await file.read() if file is not None else b""
     if not raw:
         return _redirect("/app/check?e=err_no_file")
+    return await _check_image(raw, s)
+
+
+@router.post("/check/sample")
+async def check_sample(request: Request, sample: str = Form(""), csrf: str = Form("")):
+    """Check one of the sample's ready-made photos, exactly as if it had been uploaded."""
+    s = _session(request)
+    if not s:
+        return _to_login(request)
+    if not csrf_ok(s, csrf):
+        return _redirect("/app/check?e=err_csrf")
+    path = _sample_photo(sample)
+    if path is None:
+        return _redirect("/app/check?e=err_no_file")
+    return await _check_image(path.read_bytes(), s)
+
+
+def _sample_photo(name: str) -> Path | None:
+    """A photo made by eri.demo, by its known name only, and only beside a sample archive."""
+    if name not in TRY or not api.archive.is_sample:
+        return None
+    path = Path(api.ARCHIVE_DIR).parent / "try" / f"{name}.jpg"
+    return path if path.is_file() else None
+
+
+async def _check_image(raw: bytes, s: Session) -> RedirectResponse:
     try:
         report = await run_in_threadpool(api.submit_image, raw, s.reviewer)
     except HTTPException as ex:
@@ -261,8 +317,10 @@ def reports_page(request: Request, filter: str = "all", page: int = 1):
         return _to_login(request)
     flt = filter if filter in views.FILTERS else "all"
     page = max(1, page)
-    t = translator(_lang(s.reviewer))
-    rows = (views.list_row(rid, sub, at, rep, t) for rid, sub, at, rep in api._reports_for_web())
+    t = translator(_page_lang(request, s))
+    mine_only = s.reviewer if guests.is_guest(s.reviewer) else None
+    rows = (views.list_row(rid, sub, at, rep, t) for rid, sub, at, rep in api._reports_for_web(mine_only)
+            if guests.can_see(s.reviewer, sub))
     rows = list(islice((r for r in rows if views.keep(r, flt)), page * PAGE + 1))   # one extra: is there more?
     shown = rows[: page * PAGE]
     return _page(request, "reports.html", s, rows=shown, filter=flt, filters=list(views.FILTERS),
@@ -275,11 +333,11 @@ def report_page(request: Request, rid: str, c: str = "", e: str = "", m: str = "
     if not s:
         return _to_login(request)
     row = api._report_row(rid)
-    if row is None:
+    if row is None or not guests.can_see(s.reviewer, row[0]):
         return _page(request, "missing.html", s, status=404)
     submitter, created_at, report = row
     open_n = int(c) if c.isascii() and c.isdigit() and len(c) < 3 else None
-    view = views.report_view(rid.strip(), report, submitter, s.reviewer, translator(_lang(s.reviewer)), open_n)
+    view = views.report_view(rid.strip(), report, submitter, s.reviewer, translator(_page_lang(request, s)), open_n)
     upload_ok = view["kind"] == "image" and view["is_owner"] and api._upload_path(rid.strip()) is not None
     return _page(request, "report.html", s, r=view, created=views.nice_time(created_at),
                  upload_ok=upload_ok, error=e, message=m)
@@ -342,6 +400,14 @@ def media_upload(request: Request, rid: str):
     if kind is None:
         return Response(status_code=415)
     return FileResponse(path, media_type=kind, headers={"Cache-Control": "private, max-age=300"})
+
+
+@router.get("/media/try/{name}")
+def media_try(request: Request, name: str):
+    path = _sample_photo(name) if _session(request) else None
+    if path is None:
+        return Response(status_code=404)
+    return FileResponse(path, media_type="image/jpeg", headers={"Cache-Control": "private, max-age=3600"})
 
 
 @router.get("/media/thumb/{item_id}")

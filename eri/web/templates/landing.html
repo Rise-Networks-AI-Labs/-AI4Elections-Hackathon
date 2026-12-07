@@ -35,7 +35,7 @@
   <h1 id="h1">{{ t('hero_title') }}</h1>
   <p class="sub">{{ t('hero_sub') }}</p>
   <div class="ctas">
-   <a class="btn acc" href="/app">{{ t('hero_cta') }}</a>
+   <a class="btn acc" href="/app">{% if guests_on %}{{ t('hero_cta_guest') }}{% else %}{{ t('hero_cta') }}{% endif %}</a>
    <a class="btn ghost needs-js" href="#try">{{ t('hero_demo') }}</a>
   </div>
  </div>
@@ -190,7 +190,7 @@
   <div class="who rv">
    <div class="y"><i aria-hidden="true">✓</i><b>{{ t('who1') }}</b><span>{{ t('who1_text') }}</span></div>
    <div class="m"><i aria-hidden="true">…</i><b>{{ t('who2') }}</b><span>{{ t('who2_text') }}</span></div>
-   <div class="n"><i aria-hidden="true">–</i><b>{{ t('who3') }}</b><span>{{ t('who3_text') }}</span></div>
+   <div class="n"><i aria-hidden="true">–</i><b>{{ t('who3') }}</b><span>{% if guests_on %}{{ t('who3_guest') }}{% else %}{{ t('who3_text') }}{% endif %}</span></div>
    <div class="n"><i aria-hidden="true">–</i><b>{{ t('who4') }}</b><span>{{ t('who4_text') }}</span></div>
   </div>
  </div>
@@ -203,7 +203,7 @@
    <details><summary>{{ t('q1') }}</summary><p>{{ t('a1') }}</p></details>
    <details><summary>{{ t('q2') }}</summary><p>{{ t('a2') }}</p></details>
    <details><summary>{{ t('q3') }}</summary><p>{{ t('a3') }}</p></details>
-   <details><summary>{{ t('q4') }}</summary><p>{{ t('a4') }}</p></details>
+   <details><summary>{{ t('q4') }}</summary><p>{% if guests_on %}{{ t('a4_guest') }}{% else %}{{ t('a4') }}{% endif %}</p></details>
    <details><summary>{{ t('q5') }}</summary><p>{{ t('a5') }} <span id="faqPhotos">{{ t('demo_on') }}</span></p></details>
    <details><summary>{{ t('q6') }}</summary><p>{{ t('a6') }}</p></details>
    {% if credits %}

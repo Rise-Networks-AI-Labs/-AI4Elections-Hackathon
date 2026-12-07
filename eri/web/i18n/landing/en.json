@@ -158,5 +158,8 @@
  "photos_cropped": "Cropped and resized.",
  "js_mix": "The demo runs on {photos} photos from Nigeria and {drawn} drawn pictures.",
  "q7": "Where are the photos from?",
- "a7": "They were taken in Nigeria and are shared under open licences by:"
+ "a7": "They were taken in Nigeria and are shared under open licences by:",
+ "hero_cta_guest": "Try it as a guest",
+ "who3_guest": "Welcome to try it as guests, on a sample archive. The fact-check archive is for reviewers only.",
+ "a4_guest": "Anyone can try it as a guest on a sample archive, with no account. The full tool is for fact-checkers with a reviewer key from the team."
 }
