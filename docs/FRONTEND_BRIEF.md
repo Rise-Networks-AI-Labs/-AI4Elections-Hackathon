@@ -255,6 +255,9 @@ Where the build differs from this brief, on purpose:
   candidates open. A not_found report has nothing to decide and is left out of "Needs a decision".
 - **Sign-in** has a photo and, when guest access is on, Guest and Reviewer tabs (links, so they work without
   JavaScript). On the sample archive the Check page offers four ready-made photos.
+- **Layout (7 Dec):** cards on a soft two-colour background, like the landing page. Every candidate has its archive
+  thumbnail. Sign-in is photo beside form from 860 px; Reports are cards on phones and tablets and a table from 860 px.
+  Every page is checked from 320 to 1600 px, in both languages, light and dark.
 - **Light/dark button** on the Check page only; the choice (`eri_theme` cookie) applies to every `/app` page.
 - **Account** is its own page (name, sign out) instead of a menu, so it works without JavaScript and is
   the third tab on phones.

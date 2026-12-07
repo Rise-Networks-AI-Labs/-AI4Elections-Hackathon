@@ -283,7 +283,7 @@ The agent assists; the user does these:
 | B3 Web review screen | Built; waiting at ⏸ (user to review screenshots and the Pidgin screen strings) | `feat/web-review` | `/app`: sign in, check photo or text, report with side-by-side matched points, decisions, reports list, account; no HTMX (plain forms + small script); CSP, CSRF, signed cookie; public landing page at `/` with a browser-only demo |
 | B4 Video keyframes | Cut on 7 Dec | | Replaced by B4a–B4c |
 | B4a Sample archive | Done | PR #9 | `python -m eri.demo serve`; 24 openly licensed photos, 4 stamped photos to try |
-| B4b Guest access | Built; waiting for review | `feat/guest-access` | Sample archive only; own reports; practice decisions; deleted after 24 h |
-| B4c Live site | Not started | `feat/deploy` | Limits, image size check, Render |
+| B4b Guest access | Done | PR #10 | Sample archive only; own reports; practice decisions; deleted after 24 h |
+| B4c Live site | Built; waiting for review, then deploy | `feat/deploy` | Limits, image size check, Render |
 | B5 Freeze and docs | Not started | | |
 | B6 Submission | Not started | | |

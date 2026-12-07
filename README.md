@@ -223,8 +223,8 @@ The web review screen is served by the API at `/app` (spec: `docs/FRONTEND_BRIEF
 (`python -m eri.demo`); on any other archive it stays off. A guest is a random name in the session cookie: no
 account, email or profile. Guests see only their own checks and nobody else sees theirs, reviewers included.
 Decisions on the sample archive are practice: nothing is added to it. A guest's photos, texts and reports are
-deleted after 24 hours, or at once when they sign out. There are no rate limits yet, so don't put it on the public
-internet.
+deleted after 24 hours, or at once when they sign out. Only a smaller copy of a guest's
+photo is kept, without the file's hidden details such as the place it was taken.
 
 | Page | What it does |
 |---|---|
@@ -264,6 +264,25 @@ Check page. The choice applies to every `/app` page and is kept in a cookie, `er
 always light.
 
 Set `ERI_PUBLIC_URL` (for example `http://127.0.0.1:8000`) so Telegram replies link to the report here.
+
+## Put it online
+
+`render.yaml` sets up a public site on [Render](https://render.com) with the sample archive and guest access only. The
+fact-check archive, reviewer keys and the Telegram bot stay off it.
+
+1. Merge to `main` and wait for CI to pass.
+2. In Render: **New > Blueprint**, choose this repository, then **Deploy Blueprint**. No secrets need typing in.
+3. When it is live, open the address on a phone, press **Continue as guest** and try the four photos.
+
+Later merges go live by themselves once CI passes. Good to know:
+
+- **Free plan:** it sleeps after 15 minutes without visitors and takes a minute or more to wake. It has a tenth of a
+  processor, so checking your own photo can take 20 seconds or longer. Open the site shortly before showing it, or
+  move it to a larger plan for the days that matter.
+- **Everything guests send is lost** when the site restarts or sleeps. That is fine here: it is deleted anyway.
+- **Limits** (`eri/api/main.py`): 12 checks a minute per guest, 120 a minute per address, 600 an hour in total; 60 new
+  guests per address in 10 minutes; 10 wrong keys per address in 10 minutes; 8 photos in line, searched one at a time.
+  Photos: 15 MB, and 64 megapixels for JPEG or 25 for PNG and WebP. The counts are in memory, so run one worker.
 
 ## Accessibility and languages
 

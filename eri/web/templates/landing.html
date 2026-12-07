@@ -23,7 +23,7 @@
    <a href="#cases">{{ t('nav_cases') }}</a>
    <a href="#faq">{{ t('nav_questions') }}</a>
   </div>
-  <a class="btn dark sm" href="/app">{{ t('sign_in') }}</a>
+  <a class="btn dark sm" href="/app">{% if guests_on %}{{ t('hero_cta_guest') }}{% else %}{{ t('sign_in') }}{% endif %}</a>
   {% include "_language.html" %}
  </nav>
 </header>
@@ -219,7 +219,7 @@
   <h2 id="cta-h">{{ t('cta_title') }}</h2>
   <p>{{ t('cta_text') }}</p>
   <div class="ctas">
-   <a class="btn dark" href="/app">{{ t('sign_in') }}</a>
+   <a class="btn dark" href="/app">{% if guests_on %}{{ t('hero_cta_guest') }}{% else %}{{ t('sign_in') }}{% endif %}</a>
    <a class="btn ghost needs-js" href="#try">{{ t('cta_demo') }}</a>
   </div>
   <p class="contact">{{ t('cta_contact') }}</p>

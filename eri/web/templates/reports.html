@@ -17,7 +17,7 @@
    <tr>
     <td class="t-when"><a href="/app/reports/{{ row.id }}">{{ row.when }}</a></td>
     <td class="t-result"><span class="badge b-{{ row.label }}">{{ t('label_' ~ row.label) }}</span><span class="t-kind">{{ t('photo_item') if row.kind == 'image' else t('text_item') }}</span></td>
-    <td class="t-item">{{ row.where }}</td>
+    <td class="t-item"><div class="t-what">{% include "_thumb.html" %}<span>{{ row.where }}</span></div></td>
     <td class="t-status status-{{ row.status }}">{{ row.status_text }}</td>
     {% if not is_guest %}<td class="t-sender">{{ row.submitter }}</td>{% endif %}
 

@@ -8,6 +8,9 @@ import numpy as np
 
 MAX_SIDE = 800          # model card C4: longest side at most 800 px
 N_FEATURES = 1000
+MAX_PIXELS = 25_000_000           # uploads: PNG and WebP
+MAX_PIXELS_JPEG = 64_000_000      # uploads: JPEG; phones take up to 50 megapixels and more
+HALF_FROM = 16_000_000
 
 
 def load_image(path: str | Path) -> np.ndarray:
@@ -18,8 +21,53 @@ def load_image(path: str | Path) -> np.ndarray:
     return img
 
 
+class TooManyPixels(ValueError):
+    """The picture would need too much memory to open."""
+
+
+def image_header(raw: bytes) -> tuple[str, int, int] | None:
+    """(format, width, height) of a JPEG, PNG or WebP, read from its header without opening the picture."""
+    if raw[:8] == b"\x89PNG\r\n\x1a\n" and raw[12:16] == b"IHDR" and len(raw) >= 24:
+        return "png", int.from_bytes(raw[16:20], "big"), int.from_bytes(raw[20:24], "big")
+    if raw[:4] == b"RIFF" and raw[8:12] == b"WEBP" and len(raw) >= 30:
+        if raw[12:16] == b"VP8X":
+            return "webp", int.from_bytes(raw[24:27], "little") + 1, int.from_bytes(raw[27:30], "little") + 1
+        if raw[12:16] == b"VP8L":
+            bits = int.from_bytes(raw[21:25], "little")
+            return "webp", (bits & 0x3FFF) + 1, (bits >> 14 & 0x3FFF) + 1
+        if raw[12:16] == b"VP8 ":
+            return "webp", int.from_bytes(raw[26:28], "little") & 0x3FFF, int.from_bytes(raw[28:30], "little") & 0x3FFF
+    if raw[:2] == b"\xff\xd8":
+        i = 2
+        while (i := raw.find(b"\xff", i)) != -1 and i + 9 <= len(raw):
+            marker = raw[i + 1]
+            if marker == 0xFF:
+                i += 1
+            elif marker in (0x00, 0x01) or 0xD0 <= marker <= 0xD8:      # no length follows
+                i += 2
+            elif marker in (0xD9, 0xDA):                                # picture data before any size
+                return None
+            elif 0xC0 <= marker <= 0xCF and marker not in (0xC4, 0xC8, 0xCC):
+                return "jpeg", int.from_bytes(raw[i + 7:i + 9], "big"), int.from_bytes(raw[i + 5:i + 7], "big")
+            else:
+                i += 2 + int.from_bytes(raw[i + 2:i + 4], "big")
+    return None
+
+
 def decode_bytes(raw: bytes) -> np.ndarray:
-    img = cv2.imdecode(np.frombuffer(raw, dtype=np.uint8), cv2.IMREAD_COLOR)
+    """Open an uploaded JPEG, PNG or WebP. A small file can unpack into a huge picture, so its size is checked first.
+    Large JPEGs are opened at half size, which needs far less memory and is still well above MAX_SIDE."""
+    head = image_header(raw)
+    if head is None:
+        raise ValueError("Uploaded file is not a readable image")
+    kind, w, h = head
+    if w * h > (MAX_PIXELS_JPEG if kind == "jpeg" else MAX_PIXELS):
+        raise TooManyPixels("Image has too many pixels")
+    half = kind == "jpeg" and w * h > HALF_FROM and min(w, h) >= 2 * MAX_SIDE
+    try:
+        img = cv2.imdecode(np.frombuffer(raw, dtype=np.uint8), cv2.IMREAD_REDUCED_COLOR_2 if half else cv2.IMREAD_COLOR)
+    except cv2.error:
+        img = None
     if img is None:
         raise ValueError("Uploaded file is not a readable image")
     return img

@@ -1,0 +1,33 @@
+# Live site on Render (README, "Put it online"): the sample archive with guest access. Never the fact-check archive.
+services:
+  - type: web
+    name: eri
+    runtime: python
+    plan: free
+    region: frankfurt
+    branch: main
+    autoDeployTrigger: checksPass
+    buildCommand: pip install -r requirements.txt && python -m eri.demo build
+    # One worker: the limits are counted in memory. The proxy options make cookies https-only behind Render's proxy.
+    startCommand: uvicorn eri.api.main:app --host 0.0.0.0 --port $PORT --workers 1 --proxy-headers --forwarded-allow-ips='*' --no-access-log
+    healthCheckPath: /healthz
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.11.11
+      - key: ERI_ARCHIVE
+        value: data/demo/archive
+      - key: ERI_UPLOADS
+        value: data/demo/uploads
+      - key: ERI_GUESTS
+        value: "1"
+      - key: ERI_SESSION_SECRET
+        generateValue: true
+      # No ERI_REVIEWER_KEYS: the public site has guests only, so there is no key to guess.
+      - key: OPENCV_IO_MAX_IMAGE_PIXELS     # a second limit inside OpenCV itself
+        value: "64000000"
+      - key: ERI_CV_THREADS                 # 0.1 CPU: one thread is several times faster than four
+        value: "1"
+      - key: OPENBLAS_NUM_THREADS
+        value: "1"
+      - key: MALLOC_ARENA_MAX               # less memory held back per thread
+        value: "2"

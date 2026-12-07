@@ -12,6 +12,7 @@ import os
 import secrets
 from itertools import islice
 from pathlib import Path
+from typing import BinaryIO
 from urllib.parse import quote, urlencode
 
 from fastapi import APIRouter, FastAPI, File, Form, HTTPException, Request, UploadFile
@@ -69,6 +70,8 @@ def install(app: FastAPI) -> None:
             response.headers["Referrer-Policy"] = "no-referrer"
             response.headers["X-Content-Type-Options"] = "nosniff"
             response.headers["X-Frame-Options"] = "DENY"
+            if request.url.scheme == "https":
+                response.headers["Strict-Transport-Security"] = "max-age=31536000"
             response.headers["Permissions-Policy"] = "camera=(self), microphone=(), geolocation=()"
             if not request.url.path.startswith("/app/static"):
                 response.headers.setdefault("Cache-Control", "no-store")   # images set their own private caching
@@ -180,12 +183,13 @@ def home(request: Request):
 def login_page(request: Request, next: str = "", e: str = "", tab: str = ""):
     if _session(request):
         return _redirect(_safe_next(next))
-    return _login_page(request, next, "guest" if api.guests_on() and tab != "reviewer" else "reviewer", e)
+    as_guest = api.guests_on() and (tab != "reviewer" or not api._KEYS)
+    return _login_page(request, next, "guest" if as_guest else "reviewer", e)
 
 
 def _login_page(request: Request, nxt: str, tab: str, error: str = "", status: int = 200) -> HTMLResponse:
     return _page(request, "login.html", None, status=status, next=_safe_next(nxt), tab=tab, error=error,
-                 photo=PHOTOS["S-01"])
+                 photo=PHOTOS["S-01"], has_reviewers=bool(api._KEYS))
 
 
 @router.post("/guest")
@@ -195,6 +199,8 @@ def continue_as_guest(request: Request, next: str = Form("")):
         return _redirect("/app/login")
     resp = _redirect(_safe_next(next))
     if not _session(request):
+        if not api.GUEST_STARTS.add(api.address(request)):
+            return _login_page(request, next, "guest", "err_wait", 429)
         _sign_in(request, resp, guests.new_name())
     return resp
 
@@ -207,7 +213,10 @@ def _sign_in(request: Request, resp: Response, who: str) -> None:
 
 @router.post("/login")
 def login(request: Request, key: str = Form(""), next: str = Form("")):
-    who = api._KEYS.get(key.strip())
+    try:
+        who = api.key_owner(key.strip(), request)
+    except HTTPException:
+        return _login_page(request, next, "reviewer", "login_wait", 429)
     if not who:
         return _login_page(request, next, "reviewer", "login_error", 401)
     resp = _redirect(_safe_next(next))
@@ -251,10 +260,9 @@ async def check_photo(request: Request, file: UploadFile | None = File(None), cs
         return _to_login(request)
     if not csrf_ok(s, csrf):
         return _redirect("/app/check?e=err_csrf")
-    raw = await file.read() if file is not None else b""
-    if not raw:
+    if file is None or not file.size:
         return _redirect("/app/check?e=err_no_file")
-    return await _check_image(raw, s)
+    return await _check_image(request, file.file, s)
 
 
 @router.post("/check/sample")
@@ -268,7 +276,7 @@ async def check_sample(request: Request, sample: str = Form(""), csrf: str = For
     path = _sample_photo(sample)
     if path is None:
         return _redirect("/app/check?e=err_no_file")
-    return await _check_image(path.read_bytes(), s)
+    return await _check_image(request, path, s)
 
 
 def _sample_photo(name: str) -> Path | None:
@@ -279,11 +287,14 @@ def _sample_photo(name: str) -> Path | None:
     return path if path.is_file() else None
 
 
-async def _check_image(raw: bytes, s: Session) -> RedirectResponse:
+async def _check_image(request: Request, f: BinaryIO | Path, s: Session) -> RedirectResponse:
+    if not api.guest_may_check(s.reviewer, request):
+        return _redirect("/app/check?e=err_wait")
     try:
-        report = await run_in_threadpool(api.submit_image, raw, s.reviewer)
+        report = await run_in_threadpool(api.submit_sample if isinstance(f, Path) else api.submit_file, f, s.reviewer)
     except HTTPException as ex:
-        code = {413: "err_too_big", 415: "err_not_image"}.get(ex.status_code, "err_failed")
+        codes = {413: "err_too_big", 415: "err_not_image", 422: "err_pixels", 503: "err_busy"}
+        code = codes.get(ex.status_code, "err_failed")
         return _redirect(f"/app/check?e={code}")
     except Exception:
         log.exception("image check failed")
@@ -300,6 +311,8 @@ def check_text(request: Request, text: str = Form(""), csrf: str = Form("")):
         return _redirect("/app/check?mode=text&e=err_csrf")
     if not text.strip():
         return _redirect("/app/check?mode=text&e=err_no_text")
+    if not api.guest_may_check(s.reviewer, request):
+        return _redirect("/app/check?mode=text&e=err_wait")
     try:
         report = api.submit_claim(text, s.reviewer)
     except Exception:

@@ -23,7 +23,6 @@ from pathlib import Path
 from typing import Protocol
 
 import numpy as np
-from sklearn.feature_extraction.text import TfidfVectorizer
 
 from ..wording import strip_verdict
 from .known import SOURCE, KnownClaim, load_known
@@ -59,6 +58,8 @@ class ClaimMatcher:
         self.families = sorted({k.family_id for k in self.known})
         self.embedder = embedder
         self.thresholds = thresholds or load_thresholds()
+        from sklearn.feature_extraction.text import TfidfVectorizer  # slow to load; photo checks don't need it
+
         self.tfidf = TfidfVectorizer(analyzer="char_wb", ngram_range=(3, 5), lowercase=True, sublinear_tf=True)
         self._tf = self.tfidf.fit_transform(self.texts)
         self._emb = self._known_embeddings(cache_dir) if embedder is not None else None

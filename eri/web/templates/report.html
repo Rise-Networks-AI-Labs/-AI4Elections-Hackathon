@@ -9,7 +9,7 @@
   <ul class="facts">
    <li>{{ r.size_line }}</li>
    {% if r.method %}<li>{{ r.method }}</li>{% endif %}
-   <li>{{ t('sent_by', who=r.submitter) }}, {{ created }}</li>
+   <li>{{ t('sent_by', who=t('guest') if is_guest else r.submitter) }}, {{ created }}</li>
    {% if r.seconds is not none %}<li>{{ t('searched_in', s=r.seconds) }}</li>{% endif %}
   </ul>
   <p class="note">{{ r.note }}</p>
@@ -65,22 +65,26 @@
    <div><dt>{{ t('sig_mirrored') }}</dt><dd>{{ t('yes') if c.mirrored else t('no') }}</dd><p>{{ t('sig_mirrored_help') }}</p></div>
   </dl>
 
-  <div class="source">
-   <p class="source-line">{{ t('published_by', outlet=c.outlet, date=c.date) }}</p>
-   {% if c.title %}<p class="source-title">{{ c.title }}</p>{% endif %}
-   {% if c.source_url %}<a class="link" href="{{ c.source_url }}" target="_blank" rel="noopener noreferrer">{{ t(c.source_link) }}</a>{% endif %}
-  </div>
   {% else %}
   <blockquote class="claim-quote"><p>{{ c.text }}</p><footer>{{ t('known_claim', family=c.family_id) }}</footer></blockquote>
   <dl class="signals two">
    <div><dt>{{ t('sig_meaning') }}</dt><dd>{{ '%.2f'|format(c.meaning) if c.meaning is not none else t('na') }}</dd><p>{{ t('sig_meaning_help') }}</p></div>
    <div><dt>{{ t('sig_wording') }}</dt><dd>{{ '%.2f'|format(c.wording) if c.wording is not none else t('na') }}</dd><p>{{ t('sig_wording_help') }}</p></div>
   </dl>
-  {% if c.fact_check_url %}<div class="source"><a class="link" href="{{ c.fact_check_url }}" target="_blank" rel="noopener noreferrer">{{ t('open_source') }}</a></div>{% endif %}
   {% endif %}
  </section>
 
- <section class="decide" aria-labelledby="dec-h">
+ <div class="next">
+ {% set url = c.source_url if r.kind == 'image' else c.fact_check_url %}
+ {% if r.kind == 'image' or url %}
+ <section class="source card" aria-labelledby="src-h">
+  <h2 id="src-h">{{ t('source_title') }}</h2>
+  {% if r.kind == 'image' %}<p class="source-line">{{ t('published_by', outlet=c.outlet, date=c.date) }}</p>
+  {% if c.title %}<p class="source-title">{{ c.title }}</p>{% endif %}{% endif %}
+  {% if url %}<a class="link" href="{{ url }}" target="_blank" rel="noopener noreferrer">{{ t(c.source_link) if r.kind == 'image' else t('open_source') }}</a>{% endif %}
+ </section>
+ {% endif %}
+ <section class="decide card" aria-labelledby="dec-h">
   <h2 id="dec-h">{{ t('decide_title') }}</h2>
   {% if r.decision.status != 'unconfirmed' %}
    <p class="decided decided-{{ r.decision.status }}">{{ r.decision.text }}</p>
@@ -107,6 +111,7 @@
    <p class="muted">{{ t('decide_only', who=r.submitter) }}</p>
   {% endif %}
  </section>
+ </div>
  {% endif %}
 
  <section class="others" aria-labelledby="oth-h">
@@ -114,17 +119,19 @@
   <ol class="cands">
    {% for o in r.others %}
    <li class="cand">
-    <span class="cand-n" aria-hidden="true">{{ o.n }}</span>
-    <span class="badge b-{{ o.label }}">{{ t('label_' ~ o.label) }}</span>
-    {% if r.kind == 'image' %}
-    <span class="cand-main">{{ o.outlet }}, {{ o.date }}{% if o.title %}<span class="cand-title">{{ o.title }}</span>{% endif %}</span>
-    <span class="cand-sigs"><span>{{ t('sig_points') }} {{ o.inliers }}</span><span>{{ t('sig_spread') }} {{ o.spread }}</span><span>{{ t('sig_hash') }} {{ o.hash_distance }}</span></span>
-    {% if o.source_url %}<a class="link cand-link" href="{{ o.source_url }}" target="_blank" rel="noopener noreferrer">{{ t(o.source_link) }}</a>{% endif %}
-    {% else %}
-    <span class="cand-main">{{ t('known_claim', family=o.family_id) }}<span class="cand-title">{{ o.text }}</span></span>
-    <span class="cand-sigs"><span>{{ t('sig_meaning') }} {{ '%.2f'|format(o.meaning) if o.meaning is not none else t('na') }}</span><span>{{ t('sig_wording') }} {{ '%.2f'|format(o.wording) if o.wording is not none else t('na') }}</span></span>
-    {% endif %}
-    {% if o.label != 'not_found' %}<a class="link cand-link" href="/app/reports/{{ r.id }}?c={{ o.n }}#ev-h">{{ t('view_candidate') }}<span class="vh"> {{ t('candidate_of', n=o.n, total=r.candidates|length) }}</span></a>{% endif %}
+    {% if r.kind == 'image' %}<span class="thumb thumb-lg" aria-hidden="true"><img src="/app/media/thumb/{{ o.item_id }}" alt="" loading="lazy" decoding="async"></span>{% endif %}
+    <div class="cand-body">
+     <p class="cand-top"><span class="cand-n" aria-hidden="true">{{ o.n }}</span><span class="badge b-{{ o.label }}">{{ t('label_' ~ o.label) }}</span></p>
+     {% if r.kind == 'image' %}
+     <p class="cand-main">{{ o.outlet }}, {{ o.date }}{% if o.title %}<span class="cand-title">{{ o.title }}</span>{% endif %}</p>
+     <p class="cand-sigs"><span>{{ t('sig_points') }} <b>{{ o.inliers }}</b></span><span>{{ t('sig_spread') }} <b>{{ o.spread }}</b></span><span>{{ t('sig_hash') }} <b>{{ o.hash_distance }}</b></span></p>
+     {% if o.source_url %}<a class="link cand-link" href="{{ o.source_url }}" target="_blank" rel="noopener noreferrer">{{ t(o.source_link) }}</a>{% endif %}
+     {% else %}
+     <p class="cand-main">{{ t('known_claim', family=o.family_id) }}<span class="cand-title">{{ o.text }}</span></p>
+     <p class="cand-sigs"><span>{{ t('sig_meaning') }} <b>{{ '%.2f'|format(o.meaning) if o.meaning is not none else t('na') }}</b></span><span>{{ t('sig_wording') }} <b>{{ '%.2f'|format(o.wording) if o.wording is not none else t('na') }}</b></span></p>
+     {% endif %}
+     {% if o.label != 'not_found' %}<a class="link cand-link" href="/app/reports/{{ r.id }}?c={{ o.n }}#ev-h">{{ t('view_candidate') }}<span class="vh"> {{ t('candidate_of', n=o.n, total=r.candidates|length) }}</span></a>{% endif %}
+    </div>
    </li>
    {% else %}
    <li class="muted">—</li>

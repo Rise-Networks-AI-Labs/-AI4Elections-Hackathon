@@ -224,6 +224,7 @@ def list_row(rid: str, submitter: str, created_at: str, report: dict, t) -> dict
     status_text = {"none": t("label_not_found"), "unconfirmed": t("status_open"),
                    "confirmed": t("status_confirmed", who=who), "rejected": t("status_rejected", who=who)}[status]
     return {"id": rid, "kind": kind, "label": label, "where": where, "status": status,
+            "thumb": top.get("item_id") if kind == "image" and label != "not_found" else None,
             "status_text": status_text, "submitter": submitter, "when": nice_time(created_at)}
 
 
