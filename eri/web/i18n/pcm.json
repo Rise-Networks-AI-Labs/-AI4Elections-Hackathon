@@ -145,5 +145,12 @@
  "sample_cropped": "Dem crop am",
  "sample_flipped": "Dem flip am",
  "sample_screenshot": "Screenshot",
- "sample_not_in_archive": "E no dey the archive"
+ "sample_not_in_archive": "E no dey the archive",
+ "err_wait": "E don too much for small time. Wait one minute, then try again.",
+ "err_busy": "Plenty people dey check photo now. Try again after few seconds.",
+ "err_pixels": "That photo too large to open. Send smaller copy.",
+ "login_wait": "Wrong key don too much. Wait 10 minutes, then try again.",
+ "drop_title_touch": "Put photo make we check am",
+ "source_title": "Where dem publish am",
+ "still_searching": "We still dey search. If plenty people dey check, e fit take one or two minutes."
 }

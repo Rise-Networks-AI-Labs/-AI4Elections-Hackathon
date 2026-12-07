@@ -37,12 +37,15 @@
       const box = form.querySelector(".searching");
       if (box) box.hidden = false;
       $$("button[type=submit]", form).forEach(b => { b.disabled = true; });
+      const still = (box || form.closest("section") || form).querySelector("[data-still]");
+      if (still) setTimeout(() => { still.textContent = still.dataset.text; }, 4000);
     });
   });
 
   /* Back button: the browser may restore the page as it was left, with the search still "running" */
   window.addEventListener("pageshow", e => {
     if (!e.persisted) return;
+    $$("[data-still]").forEach(p => { p.textContent = ""; });
     $$("form[data-searching]").forEach(form => {
       const box = form.querySelector(".searching");
       if (box) box.hidden = true;
@@ -65,8 +68,9 @@
     const ok = f => f && /^image\/(jpeg|png|webp)$/.test(f.type);
     const use = f => {
       if (!f) return;
-      fail(ok(f) ? "" : "notImage");
-      if (!ok(f)) { file.value = ""; empty.hidden = false; preview.hidden = true; return; }
+      const why = !ok(f) ? "notImage" : f.size > 15 * 1024 * 1024 ? "tooBig" : "";
+      fail(why);
+      if (why) { file.value = ""; empty.hidden = false; preview.hidden = true; return; }
       const dt = new DataTransfer();
       dt.items.add(f);
       file.files = dt.files;

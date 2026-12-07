@@ -62,6 +62,8 @@ Tick items here as they land, in the same pull request as the work.
 - [x] Confirmed items added to the archive (learn loop), logged as `archive_add`
 - [x] Web review screen (`/app`) and landing page (`/`)
 - [x] Guest access on the sample archive (no key needed)
+- [x] Limits for public use, and `render.yaml`
+- [ ] Live site deployed and tested on a phone: `[fill in: address]`
 - [ ] Pidgin screen strings (`eri/web/i18n/pcm.json`) and landing page (`eri/web/i18n/landing/pcm.json`) reviewed by a native speaker
 - [x] Landing photos openly licensed and credited (`eri/web/landing.py`, page's Questions section)
 - [ ] Take photo tested with a real laptop and phone camera
@@ -83,5 +85,5 @@ Tick items here as they land, in the same pull request as the work.
 
 - [x] The archive is described as storing "small thumbnails"; no thumbnails are stored yet. Needed for the
       side-by-side view. (Built; run `python -m eri.cli thumbs` once on the existing archive.)
-- [ ] Rate limits, hashed credentials, encrypted storage and second review are marked planned, not built.
+- [ ] Hashed credentials, encrypted storage and second review are marked planned, not built.
 - [ ] `docs/model_card_v0.1.docx` is the earlier draft; the Markdown files in `docs/` now govern.

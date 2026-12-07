@@ -145,5 +145,12 @@
  "sample_cropped": "Cropped",
  "sample_flipped": "Flipped",
  "sample_screenshot": "Screenshot",
- "sample_not_in_archive": "Not in the archive"
+ "sample_not_in_archive": "Not in the archive",
+ "err_wait": "That's a lot in a short time. Wait a minute, then try again.",
+ "err_busy": "Many people are checking photos right now. Try again in a few seconds.",
+ "err_pixels": "That photo has too many pixels to open. Send a smaller copy.",
+ "login_wait": "Too many wrong keys. Wait 10 minutes, then try again.",
+ "drop_title_touch": "Add a photo to check",
+ "source_title": "Where it was published",
+ "still_searching": "Still searching. When many people are checking, this can take a minute or two."
 }

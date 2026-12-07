@@ -32,9 +32,11 @@ from collections.abc import AsyncIterator, Iterator
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Literal
+from typing import BinaryIO, Literal
 
-from fastapi import Depends, FastAPI, File, Header, HTTPException, UploadFile
+import cv2
+import numpy as np
+from fastapi import Depends, FastAPI, File, Header, HTTPException, Request, UploadFile
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
@@ -43,8 +45,9 @@ from eri import guests, retention
 from eri.claims.match import MAX_CHARS, ClaimMatcher, default_matcher
 from eri.config import load_env
 from eri.db import ThreadDB
+from eri.limits import BodyLimit, Window
 from eri.matcher.archive import Archive
-from eri.matcher.features import decode_bytes, load_image
+from eri.matcher.features import TooManyPixels, decode_bytes, load_image
 from eri.matcher.match import match
 
 load_env()
@@ -54,6 +57,19 @@ UPLOADS = Path(os.getenv("ERI_UPLOADS", "data/uploads"))
 MAX_BYTES = 15 * 1024 * 1024
 UPLOADS.mkdir(parents=True, exist_ok=True)
 
+# Limits (eri.limits). Generous per address, because many judges may share one Wi-Fi.
+MAX_IN_LINE = 8                             # photo searches running or waiting; they run one at a time
+GUEST_CHECKS = Window(12, 60)               # per guest
+GUEST_CHECKS_ADDRESS = Window(120, 60)      # guests behind one address
+GUEST_CHECKS_ALL = Window(600, 3600)        # all guests: caps what a day of uploads can fill
+GUEST_STARTS = Window(60, 600)              # new guests per address
+WRONG_KEYS = Window(10, 600)                # per address
+GUEST_COPY_SIDE = 1000
+if os.getenv("ERI_CV_THREADS", "").isdigit():       # on a small server several threads only get in each other's way
+    cv2.setNumThreads(int(os.environ["ERI_CV_THREADS"]))
+_LINE = threading.BoundedSemaphore(MAX_IN_LINE)
+_SAMPLE_RESULTS: dict[str, str] = {}        # sample photo -> its result
+_ONE_PHOTO = threading.Lock()               # one photo open in memory at a time
 
 
 @asynccontextmanager
@@ -61,6 +77,7 @@ async def _lifespan(_: FastAPI) -> AsyncIterator[None]:
     """With guest access on, the app deletes old uploads and guest reports itself."""
     stop = threading.Event()
     if guests_on():
+        threading.Thread(target=_get_ready, args=(stop,), daemon=True).start()
         threading.Thread(target=retention.keep_clean, args=(Path(ARCHIVE_DIR) / "archive.db", UPLOADS, stop),
                          daemon=True).start()
     elif guests.wanted():
@@ -70,6 +87,7 @@ async def _lifespan(_: FastAPI) -> AsyncIterator[None]:
 
 
 app = FastAPI(title="Ẹ̀rí", description="Evidence for fact-checkers. A person decides.", lifespan=_lifespan)
+app.add_middleware(BodyLimit, max_bytes=40 * 1024 * 1024)      # submit_file then applies MAX_BYTES
 archive = Archive(ARCHIVE_DIR)
 db = ThreadDB(Path(ARCHIVE_DIR) / "archive.db")
 db.executescript("""
@@ -98,12 +116,42 @@ def guests_on() -> bool:
     return guests.wanted() and archive.is_sample
 
 
-def reviewer(x_api_key: str | None = Header(None)) -> str:
+def address(request: Request) -> str:
+    """Only for the in-memory limits. Behind a proxy this comes from a header the sender can fake, so it slows
+    people down but is never proof of who they are."""
+    return request.client.host if request.client else ""
+
+
+def key_owner(key: str, request: Request) -> str | None:
+    """The reviewer with this key, or None. After too many wrong keys the address has to wait (429)."""
+    who = address(request)
+    if WRONG_KEYS.full(who):
+        raise HTTPException(429, "Too many wrong keys. Wait 10 minutes.")
+    if key not in _KEYS:
+        WRONG_KEYS.add(who)
+        return None
+    return _KEYS[key]
+
+
+def guest_may_check(who: str, request: Request) -> bool:
+    """Count one check by a guest. Reviewers are not limited here."""
+    return not guests.is_guest(who) or (GUEST_CHECKS.add(who) and GUEST_CHECKS_ADDRESS.add(address(request))
+                                        and GUEST_CHECKS_ALL.add("all"))
+
+
+def reviewer(request: Request, x_api_key: str | None = Header(None)) -> str:
     if not x_api_key:
         raise HTTPException(401, "Missing X-API-Key header")
-    if x_api_key not in _KEYS:
+    who = key_owner(x_api_key, request)
+    if who is None:
         raise HTTPException(401, "Unknown API key")
-    return _KEYS[x_api_key]
+    return who
+
+
+@app.get("/healthz")
+def health() -> dict:
+    """For the host's health check: the app answers and can read its archive."""
+    return {"ok": archive.updated_at() is not None}
 
 
 def _clean_id(rid: str) -> str:
@@ -130,23 +178,78 @@ def _audit(who: str, rid: str, item_id: int | None, decision: str, note: str, fa
 
 @app.post("/submit")
 async def submit(file: UploadFile = File(...), who: str = Depends(reviewer)):
-    return await run_in_threadpool(submit_image, await file.read(), who)   # keeps other requests moving
+    return await run_in_threadpool(submit_file, file.file, who)   # keeps other requests moving
 
 
-def submit_image(raw: bytes, who: str) -> dict:
-    """Match an uploaded image and store the report. Shared by POST /submit and the web review screen."""
+def submit_file(f: BinaryIO, who: str) -> dict:
+    """Check an uploaded file when its turn comes. Waiting files stay on disk, so a rush doesn't fill the memory."""
+    size = f.seek(0, os.SEEK_END)
+    f.seek(0)
+    if size > MAX_BYTES:
+        raise HTTPException(413, "File too large")
+    if not _LINE.acquire(blocking=False):
+        raise HTTPException(503, "Busy: too many searches are waiting. Try again shortly.", {"Retry-After": "15"})
+    try:
+        with _ONE_PHOTO:
+            return submit_image(f.read(), who)
+    finally:
+        _LINE.release()
+
+
+def _stored_copy(raw: bytes, img: np.ndarray, who: str) -> bytes:
+    """What is kept for 24 hours. A guest's is a smaller copy without the file's hidden details (place, phone)."""
+    if not guests.is_guest(who):
+        return raw
+    scale = min(1.0, GUEST_COPY_SIDE / max(img.shape[:2]))
+    small = cv2.resize(img, None, fx=scale, fy=scale, interpolation=cv2.INTER_AREA) if scale < 1 else img
+    return cv2.imencode(".jpg", small, [cv2.IMWRITE_JPEG_QUALITY, 85])[1].tobytes()
+
+
+def submit_sample(path: Path, who: str) -> dict:
+    """Check one of the sample's fixed photos. Its search runs once; later checks reuse that result, with the time
+    that search took. People's own photos are always searched and their results are never kept for anyone else."""
+    if path.name not in _SAMPLE_RESULTS:
+        with path.open("rb") as f:
+            report = submit_file(f, who)
+        _SAMPLE_RESULTS[path.name] = json.dumps(
+            {k: v for k, v in report.items() if k not in ("id", "status")})
+        return report
+    return submit_image(path.read_bytes(), who, json.loads(_SAMPLE_RESULTS[path.name]))
+
+
+def _get_ready(stop: threading.Event) -> None:
+    """In the background after the start: search the sample photos once, then load caption matching."""
+    for path in sorted((Path(ARCHIVE_DIR).parent / "try").glob("*.jpg")):
+        if stop.is_set():
+            return
+        with _ONE_PHOTO:
+            if path.name not in _SAMPLE_RESULTS:
+                _SAMPLE_RESULTS[path.name] = json.dumps(_search(decode_bytes(path.read_bytes())))
+    if not stop.is_set():
+        claims_matcher()
+
+
+def _search(img: np.ndarray) -> dict:
+    t = time.perf_counter()
+    with _ARCHIVE_LOCK:
+        report = match(archive, img)
+    return {**report, "seconds": round(time.perf_counter() - t, 2)}
+
+
+def submit_image(raw: bytes, who: str, found: dict | None = None) -> dict:
+    """Match an uploaded image and store the report. Shared by POST /submit and the web review screen.
+    `found` is an earlier result for exactly this image (submit_sample)."""
     if len(raw) > MAX_BYTES:
         raise HTTPException(413, "File too large")
     try:
         img = decode_bytes(raw)
+    except TooManyPixels as e:
+        raise HTTPException(422, str(e)) from e
     except ValueError as e:
         raise HTTPException(415, str(e)) from e
     rid = uuid.uuid4().hex
-    (UPLOADS / f"{rid}.bin").write_bytes(raw)        # deleted after 24h by eri.retention
-    t = time.perf_counter()
-    with _ARCHIVE_LOCK:
-        report = match(archive, img)
-    report.update(id=rid, seconds=round(time.perf_counter() - t, 2), status="unconfirmed")
+    (UPLOADS / f"{rid}.bin").write_bytes(_stored_copy(raw, img, who))        # deleted after 24h by eri.retention
+    report = {**(found or _search(img)), "id": rid, "status": "unconfirmed"}
     db.execute("INSERT INTO reports VALUES (?,?,?,?)", (rid, who, _now(), json.dumps(report)))
     db.commit()
     return report

@@ -1,7 +1,8 @@
 {% extends "base.html" %}
 {% block title %}{{ t('account_title') }}{% endblock %}
 {% block main %}
-<section class="account">
+<section class="account card">
+ <span class="avatar" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="8.5" r="3.5"/><path d="M5 20c1.2-3.6 4-5.3 7-5.3s5.8 1.7 7 5.3"/></svg></span>
  <h1>{{ t('account_title') }}</h1>
  <p class="lead">{{ t('guest_account') if is_guest else t('signed_in_as', who=me) }}</p>
  <form method="post" action="/app/logout" class="signout">

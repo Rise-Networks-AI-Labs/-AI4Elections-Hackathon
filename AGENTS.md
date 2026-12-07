@@ -131,6 +131,7 @@ eri/
     sources.py    one adapter per outlet (WordPress REST API), body + featured images, election filter
     collector.py  download, size/duplicate skips, resumable state, manifest append
   db.py           one SQLite connection per thread; never share one between threads
+  limits.py       limits for public use, counted in memory (one worker); the numbers are in api/main.py
   guests.py       guest access: who is a guest, who may see which report; needs ERI_GUESTS=1 and a sample archive
   demo/           sample archive for anyone to try: 24 openly licensed photos (photos/, archive.csv) and four
                   stamped photos to check; marks its archive as a sample (Archive.is_sample)
@@ -240,7 +241,7 @@ losing recall or speed past ~3,000 items.
    "differences for human review", never fraud.
 8. **Freeze (10–11 Dec):** no new features; fill every `[fill in]` in `docs/` or state it as not
    done; record the demo video (≤ 3 min); test the README from a clean clone.
-9. Before any pilot (not for submission): real logins with hashed credentials, rate limits,
+9. Before any pilot (not for submission): real logins with hashed credentials,
    encrypted storage, second review.
 
 ## Conventions
