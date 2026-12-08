@@ -133,6 +133,23 @@ The caller hears the intro, asks a question, and hears the card's recorded clip 
 
 Check before relying on it: that `en-NG` speech recognition and the `TWILIO_SAY_LANGUAGE` voice are available on your account, and whether Twilio offers a Nigerian number (callers dialling a foreign number pay international rates).
 
+## YarnGPT (Nigerian voices)
+
+[YarnGPT](https://yarngpt.ai) is wired in three optional places. It only ever reads out or transcribes; it never writes or rewords anything, and Verity never sends YarnGPT's `target_language` option (that machine-translates the text).
+
+| Use | Settings | What happens |
+| --- | --- | --- |
+| Card clips | `VOICE_PROVIDER=yarngpt`, `VOICE_API_KEY`, optional `VOICE_NAMES=en=<voice>,pcm=<voice>` | `make audio` (or `--list-voices`) makes `audio/<card>.<lang>.ogg` for every usable entry: the card's answer plus its source line. Existing clips are skipped unless `--force`. **Someone who speaks the language must listen to each clip before it goes live.** |
+| Real-time phone voice | same as above | Every line the phone line speaks without a recorded clip (card text and prompts) is voiced by YarnGPT's real-time endpoint, cached in memory, and played with `<Play>`. If YarnGPT fails, Twilio's `<Say>` reads it instead. |
+| Speech-to-text | `STT_PROVIDER=yarngpt`, `STT_API_KEY` | Voice notes and web audio are uploaded to YarnGPT's transcription job and polled until done (a few seconds). YarnGPT doesn't report which language was spoken, so the matcher picks the language and Verity never asks "English or Pidgin?". |
+
+Things to know before using it:
+
+- **Privacy:** YarnGPT's docs say audio uploaded for transcription is kept on their side for 12 months, and the transcript after that. Verity stores neither, but voters' voices would sit with YarnGPT. Mention this in the Safety and Limitations document, or don't use YarnGPT for speech-to-text in a real deployment.
+- **Costs:** there's no sandbox; every call spends real credits.
+- **Not live-tested:** the client follows YarnGPT's docs and is tested against a fake. Run one real call of each kind before the demo.
+- **Streaming transcription** (YarnGPT's WebSocket route) isn't used: voice notes are already complete recordings, and the phone line uses Twilio's own recognition.
+
 ## How it works
 
 | Module | Job |
@@ -144,10 +161,11 @@ Check before relying on it: that `en-NG` speech recognition and the `TWILIO_SAY_
 | `engine/reply.py` | below THRESHOLD gives C-000; C-001 gives `not_our_area`; otherwise the card's answer plus `Source: title, section.`; forwarded messages get the rumour prefix |
 | `engine/system_lines.py` | every non-card line (intro, errors, language check). **The Pidgin lines are drafts that a Pidgin speaker must review.** |
 | `engine/service.py` | `Verity.ask()` / `ask_audio()`: the pipeline every channel calls |
-| `engine/speech.py` | ffmpeg to 16 kHz mono WAV, 0.3–60 s and 5 MB limits, provider registry; Deepgram is registered as a bake-off candidate only |
+| `engine/speech.py` | ffmpeg to 16 kHz mono WAV, 0.3–60 s and 5 MB limits, provider registry; Deepgram and YarnGPT are registered as candidates |
+| `engine/yarngpt.py` | YarnGPT client: transcription jobs, TTS jobs for card clips, real-time TTS for the phone |
 | `engine/log.py` | SQLite request log with no text, audio or sender columns |
 | `engine/api.py` | FastAPI app: `/v1/ask`, `/v1/ask/audio`, `/v1/audio/{card}/{lang}`, `/v1/reload`, `/v1/health`, WhatsApp and phone webhooks, `/web` |
-| `channels/phone.py` | Twilio Voice: TwiML call flow, Twilio signature check, card clips as MP3 for `<Play>` |
+| `channels/phone.py` | Twilio Voice: TwiML call flow, Twilio signature check, card clips as MP3 for `<Play>`, optional YarnGPT voice |
 | `channels/meta.py`, `channels/whatsapp.py` | webhook signature check, Graph API client, WhatsApp handler (dedup, 10 messages/minute rate limit, "English or Pidgin?" follow-up, voice-note replies) |
 
 Voice questions: if the speech provider's language confidence is below `LANG_MIN`, Verity asks "English or Pidgin? Reply 1 for English, 2 for Pidgin." and remembers the choice for 30 minutes (in memory only). Providers usually hear Pidgin as English, so a detected `en` lets the matcher choose between English and Pidgin cards.

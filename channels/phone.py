@@ -8,7 +8,10 @@ Call flow (all TwiML, no state stored on our side):
   3. GET  /webhooks/phone/audio/{card_id}/{lang}.mp3   the card clip as MP3,
      because Twilio <Play> can't play Ogg Opus.
 
-Speech recognition is Twilio's own (no recording is made). The caller's number
+Speech recognition is Twilio's own (no recording is made). With
+VOICE_PROVIDER=yarngpt, every line Verity speaks (card text without a recorded
+clip, and the prompts) is voiced by YarnGPT in real time, cached in memory and
+played with <Play>; if YarnGPT fails, Twilio's own <Say> voice reads it instead. The caller's number
 (From/Caller) is never read, logged or stored. English and Pidgin are told apart
 by the matcher, the same way as for WhatsApp voice notes.
 
@@ -20,6 +23,7 @@ docs if a call misbehaves; in particular, check that TWILIO_SPEECH_LANGUAGE
 
 import base64
 import hashlib
+from collections import OrderedDict
 import hmac
 import shutil
 import subprocess
@@ -34,6 +38,8 @@ from engine.system_lines import line
 MAX_QUESTIONS = 5
 GATHER_TIMEOUT = 6  # seconds of silence before Twilio gives up waiting
 MAX_SPEECH_CHARS = 500
+TTS_CACHE_SIZE = 500
+TTS_TIMEOUT = 8.0  # Twilio waits 15 s for TwiML; leave room for the rest
 
 
 def twilio_signature(auth_token: str, url: str, params) -> str:
@@ -51,18 +57,51 @@ def verify_twilio_signature(auth_token: str, url: str, params, header: str | Non
 
 
 class PhoneHandler:
-    def __init__(self, verity, settings):
+    def __init__(self, verity, settings, tts=None):
         self.verity = verity
         self.settings = settings
         self._lock = threading.Lock()
         self._mp3_cache: dict[tuple[str, float], bytes] = {}
+        self._tts_cache: OrderedDict[str, bytes] = OrderedDict()
+        if tts is None and settings.voice_provider == "yarngpt" and settings.voice_api_key:
+            from engine.yarngpt import YarnGPTClient
+
+            tts = YarnGPTClient.for_voice(settings, http_timeout=TTS_TIMEOUT)
+        self.tts = tts
 
     # -- TwiML helpers -----------------------------------------------------------
 
     def _say(self, text: str) -> str:
         return f"<Say language={quoteattr(self.settings.twilio_say_language)}>{escape(text)}</Say>"
 
-    def _gather(self, prompt: str, n: int) -> str:
+    def _speak(self, text: str, lang: str, base_url: str) -> str:
+        """YarnGPT voice via <Play> when configured, else Twilio's <Say>."""
+        if self.tts is None:
+            return self._say(text)
+        voice = self.settings.voice_for(lang)
+        key = hashlib.sha256(f"{voice or ''}|{text}".encode()).hexdigest()[:32]
+        with self._lock:
+            cached = key in self._tts_cache
+            if cached:
+                self._tts_cache.move_to_end(key)
+        if not cached:
+            try:
+                audio = self.tts.speak(text, voice=voice, output_format="mp3")
+            except Exception as exc:  # noqa: BLE001 - fall back to Twilio's voice
+                print(f"phone: YarnGPT speech failed, using <Say>: {exc}", file=sys.stderr)
+                return self._say(text)
+            with self._lock:
+                self._tts_cache[key] = audio
+                while len(self._tts_cache) > TTS_CACHE_SIZE:
+                    self._tts_cache.popitem(last=False)
+        return f"<Play>{escape(base_url.rstrip('/'))}/webhooks/phone/tts/{key}.mp3</Play>"
+
+    def tts_mp3(self, key: str) -> bytes | None:
+        """Audio made by _speak. Only keys already in the cache exist."""
+        with self._lock:
+            return self._tts_cache.get(key)
+
+    def _gather(self, prompt: str, n: int, base_url: str = "", lang: str = "en") -> str:
         attrs = {
             "input": "speech",
             "language": self.settings.twilio_speech_language,
@@ -72,24 +111,24 @@ class PhoneHandler:
             "method": "POST",
         }
         attr_text = " ".join(f"{k}={quoteattr(v)}" for k, v in attrs.items())
-        return f"<Gather {attr_text}>{self._say(prompt)}</Gather>"
+        return f"<Gather {attr_text}>{self._speak(prompt, lang, base_url)}</Gather>"
 
     @staticmethod
     def _response(*verbs: str) -> str:
         return '<?xml version="1.0" encoding="UTF-8"?><Response>' + "".join(verbs) + "</Response>"
 
-    def _goodbye(self, lang: str = "en") -> list[str]:
-        return [self._say(line("phone_goodbye", lang)), "<Hangup/>"]
+    def _goodbye(self, lang: str = "en", base_url: str = "") -> list[str]:
+        return [self._speak(line("phone_goodbye", lang), lang, base_url), "<Hangup/>"]
 
     # -- call steps --------------------------------------------------------------
 
-    def voice(self, retry: bool = False) -> str:
+    def voice(self, retry: bool = False, base_url: str = "") -> str:
         """Incoming call: greet and listen for a question."""
         if retry:
-            return self._response(*self._goodbye())
+            return self._response(*self._goodbye(base_url=base_url))
         return self._response(
-            self._gather(line("intro", "en"), 0),
-            self._say(line("phone_not_heard", "en")),
+            self._gather(line("intro", "en"), 0, base_url),
+            self._speak(line("phone_not_heard", "en"), "en", base_url),
             '<Redirect method="POST">/webhooks/phone/voice?retry=1</Redirect>',
         )
 
@@ -100,10 +139,10 @@ class PhoneHandler:
         if not speech:
             self.verity.log.log_request("phone", None, None, None, True, 0, error="speech_failed")
             if n + 1 >= MAX_QUESTIONS:
-                return self._response(*self._goodbye())
+                return self._response(*self._goodbye(base_url=base_url))
             return self._response(
-                self._gather(line("phone_not_heard", "en"), n + 1),
-                *self._goodbye(),
+                self._gather(line("phone_not_heard", "en"), n + 1, base_url),
+                *self._goodbye(base_url=base_url),
             )
         lang = "en"
         try:
@@ -114,18 +153,18 @@ class PhoneHandler:
                 url = f"{base_url.rstrip('/')}/webhooks/phone/audio/{reply.card_id}/{reply.lang}.mp3"
                 spoken = f"<Play>{escape(url)}</Play>"
             else:
-                spoken = self._say(out["fallback_text"])
+                spoken = self._speak(out["fallback_text"], lang, base_url)
         except InputError as exc:
-            spoken = self._say(line(exc.code, "en"))
+            spoken = self._speak(line(exc.code, "en"), "en", base_url)
         except Exception as exc:  # noqa: BLE001 - Twilio must always get TwiML back
             print(f"phone: error answering: {type(exc).__name__}: {exc}", file=sys.stderr)
             return self._response(self._say(line("internal", "en")), "<Hangup/>")
         if n + 1 >= MAX_QUESTIONS:
-            return self._response(spoken, *self._goodbye(lang))
+            return self._response(spoken, *self._goodbye(lang, base_url))
         return self._response(
             spoken,
-            self._gather(line("phone_ask_again", lang), n + 1),
-            *self._goodbye(lang),
+            self._gather(line("phone_ask_again", lang), n + 1, base_url, lang),
+            *self._goodbye(lang, base_url),
         )
 
     # -- audio -------------------------------------------------------------------
@@ -156,6 +195,7 @@ class PhoneHandler:
 
 def build_router(handler: PhoneHandler):
     from fastapi import APIRouter, Request
+    from fastapi.concurrency import run_in_threadpool
     from fastapi.responses import JSONResponse, Response
 
     router = APIRouter()
@@ -197,19 +237,27 @@ def build_router(handler: PhoneHandler):
         ok, _ = await _checked_form(request)
         if not ok:
             return _forbidden()
-        return _twiml(handler.voice(retry=request.query_params.get("retry") == "1"))
+        xml = await run_in_threadpool(
+            handler.voice, request.query_params.get("retry") == "1", _base_url(request)
+        )
+        return _twiml(xml)
 
     @router.post("/webhooks/phone/answer")
     async def answer(request: Request):
         ok, form = await _checked_form(request)
         if not ok:
             return _forbidden()
-        from fastapi.concurrency import run_in_threadpool
-
         xml = await run_in_threadpool(
             handler.answer, form.get("SpeechResult"), _int(request.query_params.get("n")), _base_url(request)
         )
         return _twiml(xml)
+
+    @router.get("/webhooks/phone/tts/{key}.mp3")
+    def tts(key: str):
+        data = handler.tts_mp3(key)
+        if data is None:
+            return JSONResponse(status_code=404, content={"error": {"code": "not_found", "message": "No such audio."}})
+        return Response(content=data, media_type="audio/mpeg")
 
     @router.get("/webhooks/phone/audio/{card_id}/{lang}.mp3")
     def audio(card_id: str, lang: str):

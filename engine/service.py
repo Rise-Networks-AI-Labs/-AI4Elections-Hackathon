@@ -117,6 +117,10 @@ class Verity:
 
         if lang is not None:
             reply = self._answer(text, lang, None, channel, forwarded)
+        elif result.lang is None and not speech.detects_language(self.settings.stt_provider):
+            # This provider never reports the language: let the matcher choose
+            # among every live language rather than asking on every voice note.
+            reply = self._answer(text, None, None, channel, forwarded)
         elif (
             result.lang is None
             or result.lang_confidence is None

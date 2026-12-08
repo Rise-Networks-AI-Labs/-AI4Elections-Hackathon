@@ -3,7 +3,7 @@ PYTHON ?= $(shell [ -x .venv/bin/python ] && echo .venv/bin/python || echo pytho
 CARDS ?= data/cards/cards.json
 PORT ?= 8000
 
-.PHONY: install export export-dev threshold threshold-dev run run-dev test
+.PHONY: install export export-dev threshold threshold-dev audio run run-dev test
 
 install:
 	python -m venv .venv
@@ -20,6 +20,9 @@ threshold:
 
 threshold-dev: export-dev
 	$(PYTHON) scripts/choose_threshold.py --cards data/cards/dev_cards.json --offtopic tests/dev_offtopic.csv --variants data/spelling_variants.csv --include-drafts
+
+audio:
+	$(PYTHON) scripts/make_card_audio.py --cards $(CARDS) --out audio
 
 run:
 	$(PYTHON) -m uvicorn engine.api:create_app --factory --reload --port $(PORT)

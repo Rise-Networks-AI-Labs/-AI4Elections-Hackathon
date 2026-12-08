@@ -48,11 +48,24 @@ class Transcript:
 
 ProviderFn = Callable[[bytes, object, "str | None"], ProviderResult]
 _PROVIDERS: dict[str, ProviderFn] = {}
+_NO_LANGUAGE_DETECTION: set[str] = set()
 
 
-def register_provider(name: str, fn: ProviderFn) -> None:
-    """fn(wav_16k_mono_bytes, settings, lang_hint) -> ProviderResult"""
+def register_provider(name: str, fn: ProviderFn, detects_language: bool = True) -> None:
+    """fn(wav_16k_mono_bytes, settings, lang_hint) -> ProviderResult
+
+    detects_language=False marks a provider that never reports the spoken
+    language; Verity then lets the matcher choose instead of asking the caller.
+    """
     _PROVIDERS[name] = fn
+    if detects_language:
+        _NO_LANGUAGE_DETECTION.discard(name)
+    else:
+        _NO_LANGUAGE_DETECTION.add(name)
+
+
+def detects_language(name: str) -> bool:
+    return name not in _NO_LANGUAGE_DETECTION
 
 
 def providers() -> list[str]:
@@ -170,3 +183,12 @@ def deepgram(wav: bytes, settings, lang_hint: str | None) -> ProviderResult:
 
 
 register_provider("deepgram", deepgram)
+
+
+def _register_yarngpt() -> None:
+    from engine.yarngpt import yarngpt_stt
+
+    register_provider("yarngpt", yarngpt_stt, detects_language=False)
+
+
+_register_yarngpt()

@@ -30,6 +30,8 @@ class Settings:
     twilio_say_language: str = "en-GB"
     voice_provider: str = ""
     voice_api_key: str = ""
+    voice_names: str = ""
+    yarngpt_base_url: str = "https://api.yarngpt.ai"
     cards_path: str = "data/cards/cards.json"
     audio_dir: str = "audio"
     spelling_variants_path: str = "data/spelling_variants.csv"
@@ -87,6 +89,14 @@ class Settings:
             )
         if problems:
             raise ConfigError(" ".join(problems))
+
+    def voice_for(self, lang: str) -> str | None:
+        """VOICE_NAMES is a comma list like `en=umar,pcm=idera`; None means the provider's default."""
+        for item in self.voice_names.split(","):
+            key, _, value = item.partition("=")
+            if key.strip() == lang and value.strip():
+                return value.strip()
+        return None
 
     @property
     def phone_enabled(self) -> bool:
