@@ -51,6 +51,18 @@ LINES: dict[str, dict[str, str]] = {
         "pcm": "See wetin INEC official guide talk:",
     },
     "source_label": {"en": "Source:", "pcm": "Source:"},
+    "phone_not_heard": {
+        "en": "Sorry, I couldn't hear that. Please ask your question again.",
+        "pcm": "Sorry, I no hear am well. Abeg ask your question again.",
+    },
+    "phone_ask_again": {
+        "en": "You can ask another question now, or hang up.",
+        "pcm": "You fit ask another question now, or drop the call.",
+    },
+    "phone_goodbye": {
+        "en": "Thank you for calling Verity. Goodbye.",
+        "pcm": "Thank you say you call Verity. Bye bye.",
+    },
     "rate_limited": {
         "en": "Too many messages. Please wait a minute and try again.",
         "pcm": "Too many messages. Abeg wait small and try again.",

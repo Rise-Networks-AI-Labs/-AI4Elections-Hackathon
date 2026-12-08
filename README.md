@@ -37,7 +37,7 @@ Every answer is a pre-written, human-checked **answer card** taken from official
 | H5 | Request log, service pipeline, HTTP API | Henry | Done |
 | H6 | Speech-to-text interface (ffmpeg, limits, providers) | Henry (provider choice: Muiz) | Interface done; provider not chosen |
 | H7 | WhatsApp channel | Henry | Done, not yet connected to a Meta app |
-| H8 | Phone line | Henry | Not started |
+| H8 | Phone line (Twilio Voice) | Henry | Built and tested with a fake Twilio; not yet connected to a Twilio number |
 
 ## Quick start (dummy development cards)
 
@@ -117,6 +117,22 @@ Spreadsheet columns, in order:
 
 Voice notes need `STT_PROVIDER` (and its key) set; until Muiz picks a provider they get the "couldn't hear that" line.
 
+## Phone line setup (Twilio)
+
+1. In the Twilio console, buy or choose a voice-capable number, and copy your account's **Auth Token**.
+2. Put it in `.env`, with the public address Twilio will call:
+   ```
+   TWILIO_AUTH_TOKEN=...
+   PUBLIC_BASE_URL=https://<tunnel or server>
+   ```
+   The phone routes only exist when `TWILIO_AUTH_TOKEN` is set. `PUBLIC_BASE_URL` matters: Twilio signs every request with the exact URL it called, and behind a tunnel the server can't see that URL itself.
+3. In the number's *Voice configuration*, set "A call comes in" to **Webhook**, `https://<tunnel or server>/webhooks/phone/voice`, **HTTP POST**.
+4. Call the number.
+
+The caller hears the intro, asks a question, and hears the card's recorded clip (converted to MP3, because Twilio can't play Ogg) or, if there is no clip, Twilio reads the card text aloud. They can ask up to 5 questions per call. Speech recognition is Twilio's own (`TWILIO_SPEECH_LANGUAGE`, default `en-NG`), so no recording is made; English and Pidgin are told apart by the matcher. The caller's number is never read or stored.
+
+Check before relying on it: that `en-NG` speech recognition and the `TWILIO_SAY_LANGUAGE` voice are available on your account, and whether Twilio offers a Nigerian number (callers dialling a foreign number pay international rates).
+
 ## How it works
 
 | Module | Job |
@@ -130,7 +146,8 @@ Voice notes need `STT_PROVIDER` (and its key) set; until Muiz picks a provider t
 | `engine/service.py` | `Verity.ask()` / `ask_audio()`: the pipeline every channel calls |
 | `engine/speech.py` | ffmpeg to 16 kHz mono WAV, 0.3–60 s and 5 MB limits, provider registry; Deepgram is registered as a bake-off candidate only |
 | `engine/log.py` | SQLite request log with no text, audio or sender columns |
-| `engine/api.py` | FastAPI app: `/v1/ask`, `/v1/ask/audio`, `/v1/audio/{card}/{lang}`, `/v1/reload`, `/v1/health`, WhatsApp webhook, `/web` |
+| `engine/api.py` | FastAPI app: `/v1/ask`, `/v1/ask/audio`, `/v1/audio/{card}/{lang}`, `/v1/reload`, `/v1/health`, WhatsApp and phone webhooks, `/web` |
+| `channels/phone.py` | Twilio Voice: TwiML call flow, Twilio signature check, card clips as MP3 for `<Play>` |
 | `channels/meta.py`, `channels/whatsapp.py` | webhook signature check, Graph API client, WhatsApp handler (dedup, 10 messages/minute rate limit, "English or Pidgin?" follow-up, voice-note replies) |
 
 Voice questions: if the speech provider's language confidence is below `LANG_MIN`, Verity asks "English or Pidgin? Reply 1 for English, 2 for Pidgin." and remembers the choice for 30 minutes (in memory only). Providers usually hear Pidgin as English, so a detected `en` lets the matcher choose between English and Pidgin cards.
@@ -148,7 +165,7 @@ The tests make no network calls: Meta and the speech provider are faked, and aud
 - Real answer cards (Yusuf), checked against official INEC sources listed in `sources/`
 - The speech-to-text provider choice and `LANG_MIN` (Muiz's bake-off)
 - The held-out test set and `eval/run_eval.py` (Muiz), and card audio (Muiz)
-- The phone line (H8)
+- A Twilio number connected to the phone line, and a check of Twilio's speech recognition on Pidgin
 - The Instagram channel and the real web demo (Yusuf); `channels/web/index.html` is a placeholder
 - Yoruba, Hausa and Igbo cards
 

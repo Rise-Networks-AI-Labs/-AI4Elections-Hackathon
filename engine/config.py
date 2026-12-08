@@ -25,6 +25,9 @@ class Settings:
     stt_provider: str = ""
     stt_api_key: str = ""
     stt_model: str = ""
+    twilio_auth_token: str = ""
+    twilio_speech_language: str = "en-NG"
+    twilio_say_language: str = "en-GB"
     voice_provider: str = ""
     voice_api_key: str = ""
     cards_path: str = "data/cards/cards.json"
@@ -84,6 +87,10 @@ class Settings:
             )
         if problems:
             raise ConfigError(" ".join(problems))
+
+    @property
+    def phone_enabled(self) -> bool:
+        return bool(self.twilio_auth_token)
 
     @property
     def whatsapp_enabled(self) -> bool:

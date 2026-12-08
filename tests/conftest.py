@@ -65,6 +65,7 @@ def settings(tmp_path, cards_path, audio_dir):
         whatsapp_token="fake-token",
         whatsapp_phone_number_id="123456",
         reload_token="reload-me",
+        twilio_auth_token="twilio-token",
         web_dir=str(tmp_path / "no-web-dir"),
     )
 

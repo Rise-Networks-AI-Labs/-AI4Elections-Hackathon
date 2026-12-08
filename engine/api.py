@@ -134,6 +134,14 @@ def create_app(settings: Settings | None = None, verity: Verity | None = None, g
         app.state.whatsapp = handler
         app.include_router(build_router(handler))
 
+    if settings.phone_enabled:
+        from channels.phone import PhoneHandler
+        from channels.phone import build_router as build_phone_router
+
+        phone = PhoneHandler(verity, settings)
+        app.state.phone = phone
+        app.include_router(build_phone_router(phone))
+
     web_dir = Path(settings.web_dir) if settings.web_dir else None
     if web_dir and web_dir.is_dir():
         app.mount("/web", StaticFiles(directory=str(web_dir), html=True), name="web")
