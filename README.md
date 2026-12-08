@@ -26,6 +26,21 @@ Every answer is a pre-written, human-checked **answer card** taken from official
 - talk about candidates or parties: partisan questions get card C-001;
 - tell people a rumour is "false": forwarded messages get the official guidance, prefixed "Here is what INEC's official guidance says:".
 
+## Submission documents
+
+Drafts in `docs/verity/` (items marked **[TO FILL]** need the team's input):
+
+| Document | File |
+| --- | --- |
+| Problem statement | [docs/verity/PROBLEM_STATEMENT.md](docs/verity/PROBLEM_STATEMENT.md) |
+| Methodology | [docs/verity/METHODOLOGY.md](docs/verity/METHODOLOGY.md) |
+| Model/System card | [docs/verity/MODEL_CARD.md](docs/verity/MODEL_CARD.md) |
+| Safety and limitations | [docs/verity/SAFETY_AND_LIMITATIONS.md](docs/verity/SAFETY_AND_LIMITATIONS.md) |
+| Datasheet (answer cards) | [docs/verity/DATASHEET.md](docs/verity/DATASHEET.md) |
+| Architecture | [docs/verity/ARCHITECTURE.md](docs/verity/ARCHITECTURE.md) |
+| API reference | [docs/verity/API_REFERENCE.md](docs/verity/API_REFERENCE.md) |
+| Evaluation report | [docs/verity/EVALUATION_REPORT.md](docs/verity/EVALUATION_REPORT.md) |
+
 ## Status
 
 | Step | What | Owner | Status |
@@ -204,4 +219,4 @@ The organisers' original README is kept at `docs/ORGANISERS_README.md`, and thei
 
 ## AI assistance
 
-The backend in this repository (`engine/`, `channels/`, `scripts/`, `tests/`, the Makefile and this README) was drafted with Claude (Anthropic's AI assistant, via Claude Code) from a specification written by the team. The team reviews, runs and tests it. Verity itself uses no AI to write answers: every reply is a human-checked card or a fixed line.
+The backend in this repository (`engine/`, `channels/`, `scripts/`, `tests/`, the Makefile, this README and the drafts in `docs/verity/`) was drafted with Claude (Anthropic's AI assistant, via Claude Code) from a specification written by the team. The team reviews, runs and tests it. Verity itself uses no AI to write answers: every reply is a human-checked card or a fixed line.
