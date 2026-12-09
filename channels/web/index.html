@@ -1,0 +1,80 @@
+<!--
+  PLACEHOLDER test page. Yusuf replaces this with the real web demo.
+  It posts to /v1/ask and shows the card text, its source and (when there is one) the audio clip.
+-->
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Verity</title>
+  <style>
+    :root { color-scheme: light dark; }
+    body { font-family: system-ui, sans-serif; max-width: 40rem; margin: 2rem auto; padding: 0 1rem; line-height: 1.5; }
+    label { display: block; font-weight: 600; margin-top: 1rem; }
+    textarea, select, button { font: inherit; padding: .5rem; margin-top: .25rem; }
+    textarea { width: 100%; box-sizing: border-box; }
+    button { margin-top: 1rem; cursor: pointer; }
+    #answer { margin-top: 1.5rem; padding: 1rem; border: 1px solid; border-radius: .5rem; min-height: 3rem; }
+    footer { margin-top: 2rem; font-size: .9rem; }
+    :focus-visible { outline: 3px solid #1a73e8; outline-offset: 2px; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Verity</h1>
+    <p>Ask how voting works. Answers come only from checked answer cards.</p>
+    <form id="ask-form">
+      <label for="question">Your question</label>
+      <textarea id="question" name="question" rows="3" maxlength="500" required></textarea>
+
+      <label for="lang">Language</label>
+      <select id="lang" name="lang">
+        <option value="">Auto</option>
+        <option value="en">English</option>
+        <option value="pcm">Pidgin</option>
+      </select>
+
+      <div><button type="submit">Ask</button></div>
+    </form>
+
+    <section id="answer" aria-live="polite" aria-label="Answer"></section>
+  </main>
+  <footer>Verity answers only from official INEC sources. This prototype is not approved for operational use.</footer>
+
+  <script>
+    const form = document.getElementById("ask-form");
+    const answer = document.getElementById("answer");
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const text = document.getElementById("question").value.trim();
+      const lang = document.getElementById("lang").value;
+      if (!text) return;
+      answer.textContent = "…";
+      const body = { text, channel: "web" };
+      if (lang) body.lang = lang;
+      try {
+        const res = await fetch("/v1/ask", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+        });
+        const data = await res.json();
+        answer.replaceChildren();
+        const p = document.createElement("p");
+        p.textContent = data.error ? data.error.message : data.text;
+        answer.appendChild(p);
+        if (data.audio_url) {
+          const audio = document.createElement("audio");
+          audio.controls = true;
+          audio.src = data.audio_url;
+          audio.setAttribute("aria-label", "Listen to the answer");
+          answer.appendChild(audio);
+        }
+      } catch (err) {
+        answer.textContent = "Sorry, something went wrong. Please try again later.";
+      }
+    });
+  </script>
+</body>
+</html>
