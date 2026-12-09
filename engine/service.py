@@ -11,7 +11,7 @@ from engine import LANGS, __version__
 from engine.cards import CardStore
 from engine.config import Settings
 from engine.log import RequestLog
-from engine.match import Matcher
+from engine.match import Matcher, build_matcher
 from engine.normalize import load_variants, normalize
 from engine.reply import Reply, audio_path_for, decide, system_reply
 from engine.system_lines import GREETINGS, PIDGIN_GREETINGS, line
@@ -49,7 +49,8 @@ class Verity:
         store = CardStore.from_file(self.settings.cards_path, include_drafts=self.settings.include_drafts)
         store.check_ready()
         variants = load_variants(self.settings.spelling_variants_path)
-        return _Engine(store=store, variants=variants, matcher=Matcher(store, variants=variants))
+        matcher = build_matcher(self.settings.matcher, store, variants=variants)
+        return _Engine(store=store, variants=variants, matcher=matcher)
 
     def reload(self) -> int:
         """Rebuild from disk. On error the old engine stays live and the error is raised."""

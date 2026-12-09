@@ -80,6 +80,49 @@ def test_transcribe_times_out():
         c.transcribe(b"x")
 
 
+def test_transcribe_whole_job_within_stt_timeout():
+    """Upload time counts too: a slow upload leaves less time for polling."""
+    t = [0.0]
+
+    def sleep(s):
+        t[0] += s
+
+    class SlowHttp(FakeHttp):
+        def request(self, method, url, headers=None, **kwargs):
+            t[0] += 8 if method == "POST" else 0.5  # the upload takes 8 s
+            return super().request(method, url, headers=headers, **kwargs)
+
+    http = SlowHttp([resp(202, json={"job_id": "j1"})] + [resp(200, json={"status": "processing"})] * 50)
+    c = YarnGPTClient("sk", BASE, http=http, sleep=sleep, clock=lambda: t[0], timeout=20)
+    with pytest.raises(YarnGPTError):
+        c.transcribe(b"x")
+    assert t[0] <= 20
+    # Every HTTP call is given at most the time that is left.
+    assert all(call["timeout"] <= 20 for call in http.calls)
+    assert http.calls[-1]["timeout"] < 20
+
+
+def test_no_retry_after_the_deadline():
+    t = [0.0]
+
+    class SlowFail(FakeHttp):
+        def request(self, method, url, headers=None, **kwargs):
+            t[0] += 19.5
+            return super().request(method, url, headers=headers, **kwargs)
+
+    http = SlowFail([resp(503), resp(202, json={"job_id": "j1"})])
+    c = YarnGPTClient("sk", BASE, http=http, sleep=lambda s: None, clock=lambda: t[0], timeout=20)
+    with pytest.raises(YarnGPTError, match="HTTP 503"):
+        c.transcribe(b"x")
+    assert len(http.calls) == 1
+
+
+def test_stt_client_uses_stt_timeout(settings):
+    s = settings.with_overrides(stt_api_key="sk", stt_timeout=7.0)
+    assert YarnGPTClient.for_stt(s).timeout == 7.0
+    assert YarnGPTClient.for_stt(settings.with_overrides(stt_api_key="sk")).timeout == 20.0
+
+
 def test_retries_5xx_once_with_same_key():
     c, http, _ = client([resp(503), resp(202, json={"job_id": "j1"}), resp(200, json={"status": "completed", "transcript": ""})])
     assert c.transcribe(b"x") == ""

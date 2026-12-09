@@ -88,11 +88,13 @@ Tested on Linux, Python 3.13, ffmpeg 6.1.
 1. Fill in `data/cards/cards.csv` (the shared spreadsheet; keep the header exactly). Only rows with status `live` are served unless `INCLUDE_DRAFTS=true`.
 2. `make export`: validates the sheet and writes `data/cards/cards.json`. On any error it prints `row N (C-xxx/lang): problem` and writes nothing.
 3. `make threshold`: prints the off-topic scores, held-out paraphrase results and `Suggested: THRESHOLD=...`. Put that value in `.env` and add a row to the table below.
-4. Set `LANG_MIN` in `.env` from Muiz's speech-to-text bake-off.
+4. If the speech provider reports a language confidence (Deepgram does, YarnGPT doesn't), set `LANG_MIN` in `.env` from Muiz's speech-to-text bake-off.
 5. `make run`, or, if the server is already running, reload without a restart:
    `curl -X POST localhost:8000/v1/reload -H "X-Reload-Token: $RELOAD_TOKEN"`
 
-The server refuses to start until `THRESHOLD` and `LANG_MIN` are set, and until C-000 and C-001 have usable English entries.
+The server refuses to start until `THRESHOLD` is set (and `LANG_MIN`, when the speech provider reports a language confidence), and until C-000 and C-001 have usable English entries.
+
+`MATCHER` is `tfidf` (matcher v0) or `embed` (matcher v1: `EmbeddingMatcher` in `engine/match_embed.py`, same interface as `Matcher`). Scores from the two sit on different scales, so run `make threshold` again after switching; `scripts/choose_threshold.py --matcher embed` tries v1 without changing `.env`.
 
 ### Recorded thresholds
 
@@ -156,7 +158,7 @@ Check before relying on it: that `en-NG` speech recognition and the `TWILIO_SAY_
 | --- | --- | --- |
 | Card clips | `VOICE_PROVIDER=yarngpt`, `VOICE_API_KEY`, optional `VOICE_NAMES=en=<voice>,pcm=<voice>` | `make audio` (or `--list-voices`) makes `audio/<card>.<lang>.ogg` for every usable entry: the card's answer plus its source line. Existing clips are skipped unless `--force`. **Someone who speaks the language must listen to each clip before it goes live.** |
 | Real-time phone voice | same as above | Every line the phone line speaks without a recorded clip (card text and prompts) is voiced by YarnGPT's real-time endpoint, cached in memory, and played with `<Play>`. If YarnGPT fails, Twilio's `<Say>` reads it instead. |
-| Speech-to-text | `STT_PROVIDER=yarngpt`, `STT_API_KEY` | Voice notes and web audio are uploaded to YarnGPT's transcription job and polled until done (a few seconds). YarnGPT doesn't report which language was spoken, so the matcher picks the language and Verity never asks "English or Pidgin?". |
+| Speech-to-text | `STT_PROVIDER=yarngpt`, `STT_API_KEY`, `STT_TIMEOUT` (default 20) | Voice notes and web audio are uploaded to YarnGPT's transcription job and polled until done (a few seconds). The whole job, upload and retries included, must finish within `STT_TIMEOUT` seconds; otherwise the user gets "Sorry, I couldn't hear that". YarnGPT doesn't report which language was spoken, so the matcher picks the language and Verity never asks "English or Pidgin?". |
 
 Things to know before using it:
 
@@ -169,10 +171,10 @@ Things to know before using it:
 
 | Module | Job |
 | --- | --- |
-| `engine/config.py` | `Settings` from defaults, `.env`, environment and overrides; `require_engine()` checks THRESHOLD, LANG_MIN and MATCHER |
+| `engine/config.py` | `Settings` from defaults, `.env`, environment and overrides; `require_engine()` checks THRESHOLD, MATCHER, STT_TIMEOUT and, for providers that report a language confidence, LANG_MIN |
 | `engine/normalize.py` | lowercase, strip tone marks, drop punctuation, apply `data/spelling_variants.csv`; used on both cards and questions |
 | `engine/cards.py` | loads and validates `cards.json`; `CardStore` decides which entries are usable (live, or any draft with `INCLUDE_DRAFTS`) |
-| `engine/match.py` | per-language TF-IDF index over each card's question and paraphrases: 0.5 × character 2-4-grams + 0.5 × word 1-2-grams (Pidgin/English stop words removed, but "no" and "not" kept). Never matches C-000 |
+| `engine/match.py` | `build_matcher()` picks the matcher named by `MATCHER`. v0: per-language TF-IDF index over each card's question and paraphrases: 0.5 × character 2-4-grams + 0.5 × word 1-2-grams (Pidgin/English stop words removed, but "no" and "not" kept). Never matches C-000 |
 | `engine/reply.py` | below THRESHOLD gives C-000; C-001 gives `not_our_area`; otherwise the card's answer plus `Source: title, section.`; forwarded messages get the rumour prefix |
 | `engine/system_lines.py` | every non-card line (intro, errors, language check). **The Pidgin lines are drafts that a Pidgin speaker must review.** |
 | `engine/service.py` | `Verity.ask()` / `ask_audio()`: the pipeline every channel calls |

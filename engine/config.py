@@ -13,6 +13,9 @@ class ConfigError(Exception):
     """The configuration is missing something the engine needs."""
 
 
+MATCHERS = ("tfidf", "embed")
+
+
 @dataclass(frozen=True)
 class Settings:
     meta_app_secret: str = ""
@@ -25,6 +28,7 @@ class Settings:
     stt_provider: str = ""
     stt_api_key: str = ""
     stt_model: str = ""
+    stt_timeout: float = 20.0
     twilio_auth_token: str = ""
     twilio_speech_language: str = "en-NG"
     twilio_say_language: str = "en-GB"
@@ -75,20 +79,37 @@ class Settings:
     def require_engine(self) -> None:
         """Raise ConfigError unless the matcher can run."""
         problems = []
-        if self.matcher != "tfidf":
-            problems.append(f"MATCHER must be 'tfidf' (got {self.matcher!r}).")
+        if self.matcher not in MATCHERS:
+            problems.append(f"MATCHER must be one of {', '.join(MATCHERS)} (got {self.matcher!r}).")
         if self.threshold is None or not 0 <= self.threshold <= 1:
             problems.append(
                 "THRESHOLD must be set to a number between 0 and 1. "
                 "Run `make threshold` and copy the suggested value into .env."
             )
-        if self.lang_min is None or not 0 <= self.lang_min <= 1:
+        if self.lang_min is not None and not 0 <= self.lang_min <= 1:
+            problems.append("LANG_MIN must be a number between 0 and 1.")
+        elif self.lang_min is None and self.needs_lang_min:
             problems.append(
-                "LANG_MIN must be set to a number between 0 and 1. "
+                f"LANG_MIN must be set: STT_PROVIDER={self.stt_provider} reports a language confidence. "
                 "It comes from Muiz's speech-to-text bake-off (eval/README.md)."
             )
+        if not self.stt_timeout > 0:
+            problems.append("STT_TIMEOUT must be a number of seconds above 0.")
         if problems:
             raise ConfigError(" ".join(problems))
+
+    @property
+    def needs_lang_min(self) -> bool:
+        """LANG_MIN only matters when something reports a language confidence.
+
+        YarnGPT reports none, so it needs no LANG_MIN. Deepgram does. The trained
+        language detector (engine/langid.py), once added, will need it too.
+        """
+        if not self.stt_provider:
+            return False
+        from engine import speech  # imported here: speech imports nothing from config
+
+        return self.stt_provider in speech.providers() and speech.detects_language(self.stt_provider)
 
     def voice_for(self, lang: str) -> str | None:
         """VOICE_NAMES is a comma list like `en=umar,pcm=idera`; None means the provider's default."""
@@ -125,7 +146,7 @@ def _strip_comment(value: str) -> str:
 
 
 def _coerce(name: str, value: str):
-    if name in ("threshold", "lang_min"):
+    if name in ("threshold", "lang_min", "stt_timeout"):
         try:
             return float(value)
         except ValueError as exc:

@@ -170,7 +170,7 @@ def deepgram(wav: bytes, settings, lang_hint: str | None) -> ProviderResult:
         params=params,
         headers={"Authorization": f"Token {settings.stt_api_key}", "Content-Type": "audio/wav"},
         content=wav,
-        timeout=15,
+        timeout=float(getattr(settings, "stt_timeout", 20.0) or 20.0),
     )
     resp.raise_for_status()
     channel = resp.json()["results"]["channels"][0]

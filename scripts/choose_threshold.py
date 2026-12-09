@@ -2,7 +2,11 @@
 
 Usage:
     python scripts/choose_threshold.py --cards data/cards/cards.json \
-        --offtopic tests/dev_offtopic.csv [--variants data/spelling_variants.csv] [--include-drafts]
+        --offtopic tests/dev_offtopic.csv [--variants data/spelling_variants.csv] [--include-drafts] \
+        [--matcher tfidf|embed]
+
+--matcher defaults to MATCHER from .env. Scores from different matchers sit on
+different scales, so re-run this whenever MATCHER changes.
 
 The suggested THRESHOLD is the highest score any off-topic question gets
 against an *answer* card, plus 0.01. Matches to C-001 are refusals anyway, so
@@ -21,7 +25,8 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from engine.cards import NOT_OUR_AREA, CardStore  # noqa: E402
-from engine.match import Matcher  # noqa: E402
+from engine.config import MATCHERS, ConfigError, Settings  # noqa: E402
+from engine.match import Matcher, build_matcher  # noqa: E402
 from engine.normalize import load_variants, normalize  # noqa: E402
 
 
@@ -38,7 +43,7 @@ def suggest_threshold(store: CardStore, matcher: Matcher, offtopic: list[dict]) 
     return round(top + 0.01, 3), scored
 
 
-def held_out(store: CardStore, variants: dict, threshold: float):
+def held_out(store: CardStore, variants: dict, threshold: float, kind: str = "tfidf"):
     """Hold out each paraphrase in turn and see what it gets matched to."""
     results = {"right": 0, "wrong": 0, "refused": 0}
     misses = []
@@ -48,7 +53,7 @@ def held_out(store: CardStore, variants: dict, threshold: float):
                 continue
             for para in entry.paraphrases:
                 key = (card.card_id, lang, normalize(para, variants))
-                matcher = Matcher(store, variants=variants, exclude={key})
+                matcher = build_matcher(kind, store, variants=variants, exclude={key})
                 m = matcher.best(para)
                 if m is None or m.score < threshold:
                     outcome, got = "refused", "C-000"
@@ -70,11 +75,18 @@ def main(argv=None) -> int:
     parser.add_argument("--offtopic", default="tests/dev_offtopic.csv")
     parser.add_argument("--variants", default="data/spelling_variants.csv")
     parser.add_argument("--include-drafts", action="store_true")
+    parser.add_argument("--matcher", choices=MATCHERS, help="default: MATCHER from .env")
     args = parser.parse_args(argv)
+    matcher_kind = args.matcher or Settings.from_env().matcher
+    print(f"Matcher: {matcher_kind}")
 
     store = CardStore.from_file(args.cards, include_drafts=args.include_drafts)
     variants = load_variants(args.variants)
-    matcher = Matcher(store, variants=variants)
+    try:
+        matcher = build_matcher(matcher_kind, store, variants=variants)
+    except ConfigError as exc:
+        print(exc)
+        return 1
     if not matcher.languages:
         print("No usable cards to match against. Export live cards (or pass --include-drafts).")
         return 1
@@ -86,7 +98,7 @@ def main(argv=None) -> int:
     for text, m, kind in sorted(scored, key=lambda s: -s[1].score)[:10]:
         print(f"  {m.score:.3f}  {m.card_id} ({kind}, {m.lang})  {text}")
 
-    results, misses = held_out(store, variants, threshold)
+    results, misses = held_out(store, variants, threshold, matcher_kind)
     total = sum(results.values())
     print(f"\nHeld-out paraphrases at THRESHOLD={threshold}: {total}")
     for k in ("right", "wrong", "refused"):

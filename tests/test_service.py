@@ -192,3 +192,42 @@ def test_audio_file_rejects_path_tricks(verity, audio_dir):
     assert verity.audio_file("C-901", "pcm") is None
     for cid, lang in [("../C-901", "en"), ("C-901", "../en"), ("C-999", "en"), ("C-901", "fr"), ("..", "..")]:
         assert verity.audio_file(cid, lang) is None
+
+
+def test_yarngpt_needs_no_lang_min(settings):
+    Verity(settings.with_overrides(stt_provider="yarngpt", lang_min=None))
+    with pytest.raises(ConfigError, match="LANG_MIN"):
+        Verity(settings.with_overrides(stt_provider="deepgram", lang_min=None))
+
+
+def test_matcher_embed_not_built_yet(settings):
+    with pytest.raises(ConfigError, match="engine/match_embed.py"):
+        Verity(settings.with_overrides(matcher="embed"))
+
+
+def test_matcher_embed_plugs_in(settings, monkeypatch):
+    """MATCHER=embed loads EmbeddingMatcher from engine/match_embed.py with the v0 interface."""
+    import sys
+    import types
+
+    from engine.match import Match
+
+    built = {}
+
+    class EmbeddingMatcher:
+        def __init__(self, store, langs=None, variants=None, exclude=None):
+            built["args"] = (store, variants, exclude)
+
+        @property
+        def languages(self):
+            return ["en"]
+
+        def best(self, text, lang=None, langs=None):
+            return Match("C-901", "en", 0.99, "embedded")
+
+    module = types.ModuleType("engine.match_embed")
+    module.EmbeddingMatcher = EmbeddingMatcher
+    monkeypatch.setitem(sys.modules, "engine.match_embed", module)
+    v = Verity(settings.with_overrides(matcher="embed"))
+    reply = v.ask("anything at all", lang="en")
+    assert built and reply.card_id == "C-901" and reply.score == 0.99

@@ -2,6 +2,17 @@
 
 It only ranks cards. It never writes text, and it always returns its best
 guess; the refusal threshold is applied in engine.reply.
+
+MATCHER picks the implementation (build_matcher): `tfidf` is this file's
+Matcher (v0); `embed` is matcher v1, EmbeddingMatcher in engine/match_embed.py.
+v1 must keep the same interface:
+
+    EmbeddingMatcher(store, langs=LANGS, variants=None, exclude=None)
+    .languages -> list[str]
+    .best(text, lang=None, langs=None) -> Match | None
+
+where `exclude` holds (card_id, lang, normalized_text) keys to leave out (used
+by scripts/choose_threshold.py), and Match.score runs from 0.0 to 1.0.
 """
 
 from __future__ import annotations
@@ -61,6 +72,26 @@ class _Index:
             scores = 0.5 * scores + 0.5 * word_scores
         i = int(np.argmax(scores))
         return self.card_ids[i], float(scores[i]), self.texts[i]
+
+
+def build_matcher(kind: str, store: CardStore, langs=LANGS, variants: dict | None = None, exclude: set | None = None):
+    """The matcher named by MATCHER: `tfidf` (v0) or `embed` (v1)."""
+    if kind == "tfidf":
+        return Matcher(store, langs=langs, variants=variants, exclude=exclude)
+    if kind == "embed":
+        try:
+            from engine.match_embed import EmbeddingMatcher
+        except ModuleNotFoundError as exc:
+            if exc.name != "engine.match_embed":
+                raise
+            from engine.config import ConfigError
+
+            raise ConfigError(
+                "MATCHER=embed needs matcher v1 (EmbeddingMatcher in engine/match_embed.py), "
+                "which isn't in this build yet. Use MATCHER=tfidf."
+            ) from exc
+        return EmbeddingMatcher(store, langs=langs, variants=variants, exclude=exclude)
+    raise ValueError(f"unknown matcher {kind!r}")
 
 
 class Matcher:
